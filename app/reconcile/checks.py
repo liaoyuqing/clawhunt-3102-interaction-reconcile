@@ -134,18 +134,32 @@ def build_report(
 
 
 # 1) 互动条数守恒
+def _row_sides(row: InteractionImportRow) -> tuple[int, int]:
+    """单行两侧应等值：入库行 = 方法数（每个方法一条记录），未入库行 = 1。"""
+    methods = len(row.methods or [])
+    if row.outcome in PERSISTED_OUTCOMES:
+        left = 1 + max(0, methods - 1)          # 源行本身 + 多方法拆分
+        right = (
+            row.created_records + row.updated_records + row.unchanged_records
+        )
+        return left, right
+    return 1, 1                                  # error / duplicate：两侧各计 1
+
+
 def check_conservation(ctx: dict) -> dict:
     c = ctx["counts"]
-    left = c["source_rows"] + c["split_extra"]
-    right = (
-        c["created_records"]
-        + c["updated_records"]
-        + c["unchanged_records"]
-        + c["error_rows"]
-        + c["duplicate_rows"]
-    )
+    rows = ctx["rows"]
+    # 逐行恒等式先成立，总量才不是巧合：任何一行的左/右不等都直接判 fail。
+    pairs = [(row.source_row_no, *_row_sides(row)) for row in rows]
+    row_mismatches = [
+        {"source_row_no": no, "left": left, "right": right}
+        for no, left, right in pairs
+        if left != right
+    ]
+    left = sum(left for _no, left, _right in pairs)
+    right = sum(right for _no, _left, right in pairs)
     difference = left - right
-    status = "pass" if difference == 0 else "fail"
+    status = "pass" if difference == 0 and not row_mismatches else "fail"
     summary = (
         f"源文件 {c['source_rows']} 行 + 拆分新增 {c['split_extra']} 条 = 入库结果合计 {right} 条"
         if difference == 0
@@ -161,6 +175,7 @@ def check_conservation(ctx: dict) -> dict:
             "right_total": right,
             "difference": difference,
             "result_total": c["created_records"] + c["updated_records"] + c["unchanged_records"],
+            "row_mismatches": len(row_mismatches),
         },
         {
             "equation": (
@@ -168,7 +183,11 @@ def check_conservation(ctx: dict) -> dict:
                 f"{c['created_records']} + {c['updated_records']} + "
                 f"{c['unchanged_records']} + {c['error_rows']} + {c['duplicate_rows']}"
             ),
-            "note": "拆分新增条数来自多方法源行（如「拜访+微信」）展开后的额外记录。",
+            "note": (
+                "逐行恒等：入库行 1 + (方法数 - 1) = 方法数 = created + updated + unchanged；"
+                "error/duplicate 行两侧各计 1。总量相等是逐行相等的推论，不是巧合。"
+            ),
+            "row_mismatches": row_mismatches[:20],
         },
     )
 

@@ -24,6 +24,60 @@ def test_conservation_exact_numbers(demo):
     assert metrics["difference"] == 0
     assert metrics["result_total"] == 41
     assert conservation["details"]["equation"] == "48 + 6 = 31 + 4 + 6 + 10 + 3"
+    # 逐行恒等式：总量相等必须由每一行各自相等推出，而不是巧合
+    assert metrics["row_mismatches"] == 0
+    assert conservation["details"]["row_mismatches"] == []
+
+
+def test_conservation_row_identity_holds_per_row(demo, session):
+    """逐行验证：入库行 1+(方法数-1) = 记录数；error/duplicate 两侧各 1。"""
+    rows = list(
+        session.scalars(
+            select(InteractionImportRow).where(
+                InteractionImportRow.batch_id == demo["batch_id"]
+            )
+        )
+    )
+    for row in rows:
+        methods = len(row.methods or [])
+        if row.outcome in ("create", "update", "unchanged"):
+            assert 1 + max(0, methods - 1) == (
+                row.created_records + row.updated_records + row.unchanged_records
+            ), row.source_row_no
+        else:
+            assert (row.created_records, row.updated_records, row.unchanged_records) == (
+                0,
+                0,
+                0,
+            ), row.source_row_no
+
+
+def test_conservation_flags_row_level_mismatch(session, demo):
+    """把某一入库行的记录数改成与方法数不符，逐行检查必须点名该行。"""
+    row = session.scalars(
+        select(InteractionImportRow).where(
+            InteractionImportRow.batch_id == demo["batch_id"],
+            InteractionImportRow.outcome == "create",
+            InteractionImportRow.created_records == 2,
+        )
+    ).first()
+    assert row is not None
+    row.created_records = 1
+    session.flush()
+    mapper = InteractionRecordMapper(
+        session,
+        org_id=demo["org_id"],
+        site_id=demo["site_id"],
+        as_of=demo["report"]["as_of"],
+    )
+    report = mapper.reconcile(demo["batch_id"])
+    conservation = check(report, "CONSERVATION")
+    assert conservation["status"] == "fail"
+    assert conservation["metrics"]["row_mismatches"] >= 1
+    assert any(
+        item["source_row_no"] == row.source_row_no
+        for item in conservation["details"]["row_mismatches"]
+    )
 
 
 def test_outcome_breakdown_matches_report(demo, session):

@@ -86,8 +86,9 @@ _SEPARATED_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 ]
 
 # --- 兜底：脱敏后仍残留「像 PII 但不是四类白名单」的串 --------------------
-# 白名单只认四类；任何未被识别的长数字串或邮箱串一律当变体拒收（fail-closed），
-# 避免「正则没覆盖到的号段/卡 BIN」把原文漏进库。
+# 白名单只认四类；未被识别的长数字串按形状判定后再决定拒收还是放行：
+#   卡号形状（15~19 位且过 Luhn）→ 拒收；11 位手机形状 → 拒收；
+#   其余长数字串（客户号、合同号、批次号等业务编号）→ 放行，避免 fail-closed 误伤业务数据。
 _UNCLASSIFIED_DIGITS = re.compile(r"(?<!\d)\d{11,}(?!\d)")
 # 纯日期/时间戳（YYYYMMDD、YYYYMMDDhhmmss）是业务字段而非 PII：命中这些形状不判残留，
 # 否则合法的对账基准日、跟进时间会被 fail-closed 误拒。
@@ -97,6 +98,32 @@ _UNCLASSIFIED_EMAIL = re.compile(
 )
 # 固话/座机（区号 0 开头 + 7~8 位）：不在四类白名单里，但同样是联系方式，按残留拒收。
 _UNCLASSIFIED_LANDLINE = re.compile(r"(?<!\d)0\d{2,3}[-\s]?\d{7,8}(?!\d)")
+
+
+def _luhn_ok(digits: str) -> bool:
+    """Luhn 校验：真卡号必过，任意业务编号大概率不过。"""
+    total, parity = 0, len(digits) % 2
+    for index, char in enumerate(digits):
+        value = int(char)
+        if index % 2 == parity:
+            value *= 2
+            if value > 9:
+                value -= 9
+        total += value
+    return total % 10 == 0
+
+
+def _pii_shaped(digits: str) -> bool:
+    """长数字串是否具备 PII 形状：卡号（Luhn）或手机号段。
+
+    业务编号（客户号、合同号、批次号）形状与真卡号/手机号不同，放行以免误拒。
+    """
+    length = len(digits)
+    if length == 11 and digits[0] == "1" and digits[1] in "3456789":
+        return True
+    if 15 <= length <= 19 and _luhn_ok(digits):
+        return True
+    return False
 
 
 def residual_pii(text: str | None) -> list[str]:
@@ -111,7 +138,7 @@ def residual_pii(text: str | None) -> list[str]:
         # 紧凑形态里 01012345678 既是「11 位数字」又是座机：按座机归因，
         # 否则同一串会被记成两类，报告里出现无法解释的重复命中。
         digits = False if (form is compact and landline) else any(
-            not _DATE_LIKE.match(m.group(0))
+            not _DATE_LIKE.match(m.group(0)) and _pii_shaped(m.group(0))
             for m in _UNCLASSIFIED_DIGITS.finditer(form)
         )
         if digits and "UNCLASSIFIED_DIGITS" not in found:

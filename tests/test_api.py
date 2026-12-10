@@ -91,3 +91,22 @@ def test_reconcile_endpoint_rejects_empty_body(client):
         json={"csv_text": CSV_HEADER},
     )
     assert response.status_code == 422
+
+def test_reconcile_endpoint_rejects_out_of_range_as_of(client):
+    """基准日越界会让 180 天覆盖窗口失真，必须 422 而不是静默接受。"""
+    too_early = client.post(
+        "/api/v1/interaction-imports/reconcile",
+        json={"csv_text": CSV_OK, "as_of": "1999-12-31"},
+    )
+    assert too_early.status_code == 422
+    in_future = client.post(
+        "/api/v1/interaction-imports/reconcile",
+        json={"csv_text": CSV_OK, "as_of": "2999-01-01"},
+    )
+    assert in_future.status_code == 422
+    ok = client.post(
+        "/api/v1/interaction-imports/reconcile",
+        json={"csv_text": CSV_OK, "as_of": "2026-03-01"},
+    )
+    assert ok.status_code == 200
+    assert ok.json()["counts"]["source_rows"] == 3

@@ -1,10 +1,10 @@
 {
   "report_version": "1.0",
-  "generated_at": "2026-12-10T21:36:56+00:00",
+  "generated_at": "2026-12-10T22:04:40+00:00",
   "as_of": "2026-03-01",
   "org_id": "6f1c2d84-0c1a-4c1e-9d0b-2b9a5f3f7a01",
   "site_id": "0d9a3b52-7c4e-4a2f-8c61-5c2f2d6b8e02",
-  "batch_id": "2487d508-b265-4f63-becc-03fb15e904b0",
+  "batch_id": "b1145f19-b088-4861-9022-dfef4fdbffec",
   "source_file": "interactions_source.csv",
   "source_sha256": "c422253e841d9500458e6c8e33ec79b2fdd9966848f74fa3ddca48e0f5345333",
   "check_count": 7,
@@ -45,11 +45,13 @@
         "left_total": 54,
         "right_total": 54,
         "difference": 0,
-        "result_total": 41
+        "result_total": 41,
+        "row_mismatches": 0
       },
       "details": {
         "equation": "48 + 6 = 31 + 4 + 6 + 10 + 3",
-        "note": "拆分新增条数来自多方法源行（如「拜访+微信」）展开后的额外记录。"
+        "note": "逐行恒等：入库行 1 + (方法数 - 1) = 方法数 = created + updated + unchanged；error/duplicate 行两侧各计 1。总量相等是逐行相等的推论，不是巧合。",
+        "row_mismatches": []
       }
     },
     {
@@ -409,19 +411,19 @@
         "cutoff": "2025-09-02",
         "items": [
           {
-            "enterprise_id": "5a533e0a-bbef-4956-8fdc-a5f38028496b",
+            "enterprise_id": "5f70ed0c-cb83-4033-87c9-13644c0defbc",
             "name": "合川物流",
             "last_interaction_on": null,
             "days_since": null
           },
           {
-            "enterprise_id": "1da7ae7d-d8c9-461a-b604-df4fb4629f6c",
+            "enterprise_id": "453fa4ed-1845-483c-8d35-6b6725807da3",
             "name": "沐阳新材",
             "last_interaction_on": null,
             "days_since": null
           },
           {
-            "enterprise_id": "526f3bf2-cefc-43f8-8b0c-a5f1b9109255",
+            "enterprise_id": "0e0fc4bc-c3aa-4687-9238-c6011cb88f8b",
             "name": "阅山文化",
             "last_interaction_on": null,
             "days_since": null
@@ -443,7 +445,7 @@
       "details": {
         "items": [
           {
-            "natural_key": "5073ac8b4b38",
+            "natural_key": "d0865259169f",
             "enterprise_name": "澄明医疗",
             "follow_up_date": "2025-10-09",
             "method": "电话",
@@ -458,7 +460,7 @@
             "note": "同批次内自然键相同，后续行判为重复并跳过入库"
           },
           {
-            "natural_key": "706eb5344757",
+            "natural_key": "f005b7a6db8d",
             "enterprise_name": "砺行教育",
             "follow_up_date": "2025-11-27",
             "method": "电话",
@@ -473,7 +475,7 @@
             "note": "同批次内自然键相同，后续行判为重复并跳过入库"
           },
           {
-            "natural_key": "1335a41f540f",
+            "natural_key": "9bfaa755eac5",
             "enterprise_name": "恒逸供应链",
             "follow_up_date": "2026-01-27",
             "method": "拜访",

@@ -5,7 +5,7 @@ from pathlib import Path
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
 from .mappers.interaction_record_mapper import InteractionRecordMapper
@@ -25,6 +25,18 @@ class ReconcileRequest(BaseModel):
     source_file: str = Field("interactions_source.csv", max_length=256)
     as_of: date | None = Field(None, description="对账基准日，默认服务配置")
     write_xlsx: bool = Field(False, description="是否同时生成 xlsx 对账单")
+
+    @field_validator("as_of")
+    @classmethod
+    def _check_as_of(cls, value: date | None) -> date | None:
+        """基准日只接受 2000-01-01 起、且不晚于今天：越界会让 180 天覆盖窗口失真。"""
+        if value is None:
+            return None
+        if value < date(2000, 1, 1):
+            raise ValueError("as_of 早于 2000-01-01，超出业务数据范围")
+        if value > date.today():
+            raise ValueError("as_of 不能晚于今天")
+        return value
 
 
 def create_app(

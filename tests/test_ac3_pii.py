@@ -137,8 +137,8 @@ def test_residual_scan_is_fail_closed():
     """白名单之外的号段/卡 BIN 脱敏后会残留，扫描必须能识别出来。"""
     from app.pii import residual_pii, scrub_text
 
-    # 15 位数字既不匹配身份证(18)/银行卡(19)/手机(11)，脱敏后原样残留
-    scrubbed, hits = scrub_text("客户号 123456789012345")
+    # 15 位 Amex 卡号不匹配身份证(18)/银行卡白名单写法/手机(11)，脱敏后原样残留
+    scrubbed, hits = scrub_text("卡号 378282246310005")
     assert hits == []
     assert residual_pii(scrubbed) == ["UNCLASSIFIED_DIGITS"]
     # 被白名单覆盖的写法脱敏后必须干净
@@ -155,7 +155,13 @@ def test_residual_scan_is_fail_closed():
     # 紧凑日期 / 时间戳（YYYYMMDD、YYYYMMDDhhmmss）同样放行，只有非日期形状的长数字才拒收
     assert residual_pii("基准日 20260301") == []
     assert residual_pii("导出时间 20260301120000") == []
-    assert residual_pii("客户号 12345678901234") == ["UNCLASSIFIED_DIGITS"]
+    # 业务编号（客户号、合同号、批次号）不是 PII：形状不过 Luhn、也不是手机号段，放行
+    assert residual_pii("客户号 12345678901234") == []
+    assert residual_pii("合同号 202612345678901") == []
+    # 但真卡号（过 Luhn）与手机号段即使不在白名单写法里也要拒收
+    assert residual_pii("卡号 4111111111111111") == ["UNCLASSIFIED_DIGITS"]
+    assert residual_pii("卡号 5500005555555559") == ["UNCLASSIFIED_DIGITS"]
+    assert residual_pii("手机 13912345678") == ["UNCLASSIFIED_DIGITS"]
 
 
 def test_mapper_blocks_residual_pii_rows(session, demo):
@@ -170,7 +176,7 @@ def test_mapper_blocks_residual_pii_rows(session, demo):
             follower_name="顾南",
             method_raw="电话",
             date_raw="2026-11-01",
-            notes="客户号 123456789012345",
+            notes="卡号 378282246310005",
         )
     ]
     mapper = InteractionRecordMapper(
@@ -188,8 +194,8 @@ def test_mapper_blocks_residual_pii_rows(session, demo):
     assert mapper.summarize(batch.id).error_rows == 1
     # 该行不产生任何新记录：原值既不进记录正文，也不进批次行
     blob = "\n".join(r.notes for r in session.scalars(select(InteractionRecord)))
-    assert "123456789012345" not in blob
-    assert "123456789012345" not in str(stored[0].__dict__)
+    assert "378282246310005" not in blob
+    assert "378282246310005" not in str(stored[0].__dict__)
 
 
 def test_split_identifiers_are_scrubbed_atomically():
