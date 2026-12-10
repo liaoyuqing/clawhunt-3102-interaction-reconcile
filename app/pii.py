@@ -6,7 +6,9 @@ import unicodedata
 # 只识别常见四类个人信息；命中后用固定标记替换，报告只输出类型与行号。
 PII_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("ID_CARD", re.compile(r"(?<!\d)\d{17}[\dXx](?!\d)")),
-    ("BANK_CARD", re.compile(r"(?<!\d)\d{19}(?!\d)")),
+    # 借记卡 19 位、信用卡 16 位都常见：16–19 位连续数字按卡号处理。
+    # 18 位连续数字会先被上面的 ID_CARD 命中，两者不会互相吞掉整串。
+    ("BANK_CARD", re.compile(r"(?<!\d)\d{16,19}(?!\d)")),
     ("MOBILE", re.compile(r"(?<!\d)1[3-9]\d{9}(?!\d)")),
     # 邮箱同样加首尾边界：左侧不许接在标识符字符上、右侧不许再接域名片段，
     # 否则 /path/user@host.com.txt 这类字串会被当成邮箱而误脱敏（破坏合法文本）。
@@ -65,7 +67,7 @@ def detect_pii(text: str | None) -> list[str]:
 # 允许数字间夹分隔符的「整串」规则：与严格规则一一对应，顺序同为「先长后短」。
 # 用它做整体替换，split 写法会被一次性吃掉，不会留下 013 8000 这类碎片。
 def _joined(prefix: str, rest: list[str]) -> re.Pattern[str]:
-    """把「首段 + 后续字符类」拼成允许中间夹分隔符的整串规则。
+    r"""把「首段 + 后续字符类」拼成允许中间夹分隔符的整串规则。
 
     prefix 是首段正则（如 `1[3-9]`、`\d`），rest 是后续每个位置的字符类；
     相邻两段之间允许 0 个或多个分隔符，两端各加 (?!\d)/(?<!\d) 防止截取长串。
@@ -77,6 +79,9 @@ def _joined(prefix: str, rest: list[str]) -> re.Pattern[str]:
 _SEPARATED_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("ID_CARD", _joined(r"\d", [r"\d"] * 16 + [r"[\dXx]"])),
     ("BANK_CARD", _joined(r"\d", [r"\d"] * 18)),
+    ("BANK_CARD", _joined(r"\d", [r"\d"] * 17)),
+    ("BANK_CARD", _joined(r"\d", [r"\d"] * 16)),
+    ("BANK_CARD", _joined(r"\d", [r"\d"] * 15)),
     ("MOBILE", _joined(r"1[3-9]", [r"\d"] * 9)),
 ]
 
@@ -97,13 +102,24 @@ _UNCLASSIFIED_LANDLINE = re.compile(r"(?<!\d)0\d{2,3}[-\s]?\d{7,8}(?!\d)")
 def residual_pii(text: str | None) -> list[str]:
     """脱敏后再扫一遍：返回仍残留的疑似 PII 类别（空列表表示干净）。"""
     value = unicodedata.normalize("NFKC", text or "")
+    # 同时扫「去掉数字间分隔符」的形态：6222 0200 0000 0000 这类分组卡号
+    # 单看任一段都只有 4 位，只有拼起来才够长，漏掉这一形态等于放过真卡号。
+    compact = _SEP_BETWEEN_DIGITS.sub("", value)
     found: list[str] = []
-    if any(not _DATE_LIKE.match(m.group(0)) for m in _UNCLASSIFIED_DIGITS.finditer(value)):
-        found.append("UNCLASSIFIED_DIGITS")
-    if _UNCLASSIFIED_EMAIL.search(value):
-        found.append("UNCLASSIFIED_EMAIL")
-    if _UNCLASSIFIED_LANDLINE.search(value):
-        found.append("UNCLASSIFIED_LANDLINE")
+    for form in (value, compact):
+        landline = bool(_UNCLASSIFIED_LANDLINE.search(form))
+        # 紧凑形态里 01012345678 既是「11 位数字」又是座机：按座机归因，
+        # 否则同一串会被记成两类，报告里出现无法解释的重复命中。
+        digits = False if (form is compact and landline) else any(
+            not _DATE_LIKE.match(m.group(0))
+            for m in _UNCLASSIFIED_DIGITS.finditer(form)
+        )
+        if digits and "UNCLASSIFIED_DIGITS" not in found:
+            found.append("UNCLASSIFIED_DIGITS")
+        if _UNCLASSIFIED_EMAIL.search(form) and "UNCLASSIFIED_EMAIL" not in found:
+            found.append("UNCLASSIFIED_EMAIL")
+        if landline and "UNCLASSIFIED_LANDLINE" not in found:
+            found.append("UNCLASSIFIED_LANDLINE")
     return found
 
 
