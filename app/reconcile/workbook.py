@@ -383,6 +383,14 @@ def _simple_sheet(
     _page(ws, landscape=span > 4)
 
 
+def _mask_name(name: str | None) -> str:
+    """企业名走同一套脱敏：命中手机/邮箱/证件/卡号即整段替换，绝不把原值写进对账单。"""
+    from ..pii import scrub_text
+
+    text, _hits = scrub_text(name or "")
+    return text
+
+
 def write_reconciliation_workbook(report: dict, path: str | Path) -> str | Path:
     wb = Workbook()
     wb.properties.title = "互动记录对账单（虚构样例）"
@@ -443,20 +451,23 @@ def write_reconciliation_workbook(report: dict, path: str | Path) -> str | Path:
         report,
         code="NATURAL_KEY_COLLISION",
         title="自然键碰撞清单（判为重复的源行）",
-        headers=["自然键（前 12 位）", "企业（原始名）", "跟进日期", "跟进方式", "涉及行号", "判定"],
-        widths={"A": 20, "B": 30, "C": 13, "D": 12, "E": 18, "F": 44},
+        headers=["碰撞组", "企业（原始名）", "跟进日期", "跟进方式", "涉及行号", "判定"],
+        widths={"A": 10, "B": 30, "C": 13, "D": 12, "E": 18, "F": 44},
         rows=[
             [
-                item["natural_key"],
-                item["enterprise_name"],
+                f"第 {index} 组",
+                _mask_name(item["enterprise_name"]),
                 item["follow_up_date"],
                 item["method"],
                 "、".join(str(no) for no in item["row_nos"]),
                 f"首行 {item['first_row_no']}，其余行判为重复",
             ]
-            for item in collision["details"]["items"]
+            for index, item in enumerate(collision["details"]["items"], start=1)
         ],
-        note="自然键 = 企业 + 跟进人 + 日期 + 跟进方式；列出行号便于人工确认重复判定是否误判。",
+        note=(
+            "自然键 = 企业 + 跟进人 + 日期 + 跟进方式；哈希值不落到对账单，只给组号与行号，"
+            "避免把可用于反推的摘要写进交付物。示例企业名均为虚构。"
+        ),
     )
 
     target = Path(path)

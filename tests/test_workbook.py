@@ -38,6 +38,31 @@ def test_orphan_sheet_lists_four_rows(demo):
     assert "万象汇餐饮管理有限公司" in names
 
 
+def test_workbook_has_exactly_five_named_sheets(demo):
+    """需求写明 5 个页签：汇总、矩阵、孤儿、跟进人未匹配、自然键碰撞。"""
+    workbook = load_workbook(demo["xlsx_path"], read_only=True)
+    assert workbook.sheetnames == [
+        "汇总",
+        "跟进方式×月份矩阵",
+        "孤儿互动",
+        "跟进人未匹配",
+        "自然键碰撞",
+    ]
+    workbook.close()
+
+
+def test_collision_sheet_has_no_hash_and_no_raw_name(demo):
+    """对账单不落哈希前 12 位，也不落未脱敏的企业名。"""
+    values = _rows(demo["xlsx_path"], "自然键碰撞")
+    joined = " ".join(str(value) for row in values for value in row if value)
+    import re
+
+    assert re.search(r"[0-9a-f]{12}", joined) is None
+    header = [value for value in values[3] if value]
+    assert "碰撞组" in header
+    assert "企业（原始名）" in header
+
+
 def test_unmatched_and_collision_sheets(demo):
     values = _rows(demo["xlsx_path"], "跟进人未匹配")
     names = {row[0] for row in values if isinstance(row[1], int)}
