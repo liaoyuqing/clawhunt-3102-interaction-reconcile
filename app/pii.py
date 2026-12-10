@@ -22,7 +22,10 @@ PII_MASKS: dict[str, str] = {
 # --- 防漏检：分离符/全角变体的二次扫描 -------------------------------------
 # 严格模式只认连续字符；这里把空白与连字符从数字串中间去掉后再扫一遍，
 # 用于发现「138 0013 8000」「１３９…」这类绕过严格模式的写法。
-_SEP_BETWEEN_DIGITS = re.compile(r"(?<=\d)[\s\u00a0\-\u2010-\u2015](?=\d)")
+# 只对「数字在前、后面**恰好是空白或连字符**、再跟着数字」的位置触发；
+# 全角逗号等标点经 NFKC 后会变成半角标点，绝不能当成数字分隔符去掉——
+# 否则「手机 139…，邮箱 …」被缝成一条假号码，正常行会被误判为变体。
+_SEP_BETWEEN_DIGITS = re.compile(r"(?<=\d)(?:[\s\u00a0]+|[-\u2010-\u2015])(?=\d)")
 
 
 def normalize_for_scan(text: str | None) -> str:
@@ -32,8 +35,14 @@ def normalize_for_scan(text: str | None) -> str:
 
 
 def suspect_pii(text: str | None) -> list[str]:
-    """返回归一化后仍能识别出的 PII 类型；非空说明严格模式漏掉了变体写法。"""
-    return detect_pii(normalize_for_scan(text))
+    """返回「严格模式识别不出、但归一化后能识别出」的 PII 类型。
+
+    只有严格模式漏掉时才算变体；正常连续写法（如 13900000001）严格模式自己就命中，
+    这里返回空列表，不会把普通 PII 行整行拒收。
+    """
+    strict = set(detect_pii(text))
+    normalized = set(detect_pii(normalize_for_scan(text)))
+    return sorted(normalized - strict)
 
 
 def detect_pii(text: str | None) -> list[str]:

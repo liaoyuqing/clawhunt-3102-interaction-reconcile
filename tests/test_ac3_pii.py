@@ -97,12 +97,12 @@ def test_variant_pii_scan_catches_separators_and_fullwidth():
 
     assert suspect_pii("回访 138 0013 8000") == ["MOBILE"]
     assert suspect_pii("回访 １３９０００００００１") == ["MOBILE"]
-    assert suspect_pii("邮箱 user03@example.test") == ["EMAIL"]
-    scrubbed, _hits = scrub_text("回访 13900000001")
-    assert suspect_pii(scrubbed) == []
-    scrubbed2, _ = scrub_text("回访 138 0013 8000")
-    # 严格模式无法整体替换带空格的号码，正是要靠二次扫描把它挡在入库之前
-    assert suspect_pii(scrubbed2) == ["MOBILE"]
+    assert suspect_pii("回访 139-0000-0001") == ["MOBILE"]
+    # 严格模式自己就能识别的连续写法不算变体，否则正常 PII 行会被整行误拒
+    assert suspect_pii("回访 13900000001") == []
+    assert suspect_pii("邮箱 user03@example.test") == []
+    # 标点（含全角逗号）不是数字分隔符，不得把相邻字段缝成假号码
+    assert suspect_pii("手机 13900000001，邮箱 user03@example.test") == []
 
 
 def test_mapper_blocks_variant_pii_rows(session, demo):

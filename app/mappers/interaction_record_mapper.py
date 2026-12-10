@@ -122,10 +122,10 @@ class InteractionRecordMapper:
     ) -> None:
         parsed_date = parse_follow_up_date(row.date_raw)
         methods, unknown = normalize_methods(row.method_raw)
+        # 变体扫描必须先于替换：在**原始原文**上做 NFKC + 去数字分隔符的二次扫描，
+        # 否则 138 0013 8000 会先被严格模式替换成 [手机号] 013 8000，变体再也看不见。
+        pii_variants = suspect_pii(row.notes)
         scrubbed_notes, pii_types = scrub_text(row.notes)
-        # 严格模式替换后仍能识别出变体（数字间夹空白/连字符、全角数字）时不写库，
-        # 避免「看起来脱敏了、实际原值还能拼回来」的漏检进入报告与对账单。
-        pii_variants = suspect_pii(scrubbed_notes)
 
         result = InteractionImportRow(
             org_id=self.org_id,
