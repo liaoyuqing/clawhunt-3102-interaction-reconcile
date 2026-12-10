@@ -141,3 +141,19 @@ def test_summarize_matches_reconcile_counts(demo, session):
         "split_extra",
     ):
         assert summary[key] == demo["report"]["counts"][key], key
+
+def test_multi_method_duplicate_row_counts_once_on_both_sides(session, demo):
+    """多方法源行被判重复时整行不写记录：左侧仍是 1，split_extra 不计，守恒不被打破。"""
+    from app.reconcile.checks import _row_sides
+    from app.models import InteractionImportRow as Row
+
+    row = Row(
+        outcome="duplicate",
+        methods=["电话", "微信"],
+        created_records=0,
+        updated_records=0,
+        unchanged_records=0,
+    )
+    left, right = _row_sides(row)
+    assert (left, right) == (1, 1)
+    assert left == 1 + max(0, len(row.methods) - 1) - max(0, len(row.methods) - 1)

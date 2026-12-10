@@ -98,6 +98,8 @@ def create_app(
             mapper.reconcile(batch.id, as_of=payload.as_of, xlsx_path=target)
             xlsx_path = str(target)
         report = mapper.reconcile(batch.id, as_of=payload.as_of)
+        # 写入与对账在同一事务内：对账抛错则整体回滚，不留半成品批次；
+        # reconcile() 本身只读（build_report 仅 SELECT），不写库、不发外部请求。
         session.commit()
 
         return {

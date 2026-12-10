@@ -14,7 +14,7 @@
 | 含预埋差异的虚构样例 | `samples/*.csv`、`scripts/gen_samples.py` |
 | FastAPI 接口 | `app/api.py` |
 | Alembic 迁移 | `alembic/versions/0001_interaction_reconcile.py` |
-| pytest 测试 | `tests/`（43 条，含 PG16 端到端） |
+| pytest 测试 | `tests/`（53 条，含 PG16 端到端） |
 | 样例对账单与截图 | `evidence/` |
 | 验收证据 | `docs/checks/ac-states.log`、`docs/checks/pytest.log` |
 
@@ -165,15 +165,17 @@ class CrmDirectory(Protocol):
 
 ## 测试与证据
 
-- `tests/` 共 43 条（未设 `DATABASE_URL` 时 42 passed / 1 skipped；设置后 43 passed）：AC1 矩阵（含独立重算与漂移反向用例）、AC2 4 条孤儿、AC3 报告/xlsx/数据库无原值（含泄漏反向用例、变体与残留兜底；紧凑日期与时间戳不误拒）、AC4 7 项齐全、守恒精确数字、未匹配汇总、覆盖信息项、碰撞清单、5 页签、API、Alembic 升降级。
+- `tests/` 共 53 条（未设 `DATABASE_URL` 时 52 passed / 1 skipped；设置后 53 passed）：AC1 矩阵（含独立重算与漂移反向用例）、AC2 4 条孤儿、AC3 报告/xlsx/数据库无原值（含泄漏反向用例、变体与残留兜底；紧凑日期与时间戳不误拒）、AC4 7 项齐全、守恒精确数字、未匹配汇总、覆盖信息项、碰撞清单、5 页签、API、Alembic 升降级。
 - `python scripts/collect_ac_evidence.py` 会重跑端到端演示并生成 `docs/checks/ac-states.log`。
-- `docs/checks/pytest.log` 为最近一次全量测试输出。
+- `docs/checks/pytest.log` 为最近一次全量测试输出，由 `python scripts/write_pytest_log.py` 生成（`sys.executable -m pytest` + junit 汇总行，UTF-8 换行）。
 
 ## 边界声明
 
 - 仓库内自动化测试与演示使用 SQLite（内存/文件），目的是零外部依赖即可复现；生产目标是 PostgreSQL 16，模型与迁移使用 SQLAlchemy 通用类型（`Uuid`、`DateTime(timezone=True)`、部分唯一索引同时声明 `sqlite_where` 与 `postgresql_where`），可直接在 PG16 上执行 `alembic upgrade head`。
 - PostgreSQL 16 端到端已实测通过（`scripts/pg16_e2e.py`，PostgreSQL 16.16）：`alembic upgrade head` 成功，导入与对账计数与 SQLite 逐字一致（48/6/31/4/6/10/3），7 项检查状态一致。脚本不做破坏性清理：每轮新建带时间戳的一次性 schema（非 `clawhunt_` 前缀直接拒跑），结束只 DROP 自己建的那个，不影响库内既有 schema 与数据。CI 仍以 SQLite 为准，避免把外部数据库设为必需前置。
 - 样例对账单截图由 LibreOffice 渲染，仅用于人工核对版式，不参与自动化断言。
+
+- 写入与对账在同一事务内：`map_batch()` 只 `session.add`，`reconcile()` 纯只读（`build_report` 只做 SELECT，不写库、不发外部请求），端点最后统一 `session.commit()`；对账抛错则整批回滚，不留半成品批次与孤儿记录（`tests/test_api.py::test_reconcile_rolls_back_when_report_raises` 断言回滚后批次数为 0）。
 
 ## 安全与合规
 

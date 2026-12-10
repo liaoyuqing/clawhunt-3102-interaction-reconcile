@@ -110,3 +110,27 @@ def test_reconcile_endpoint_rejects_out_of_range_as_of(client):
     )
     assert ok.status_code == 200
     assert ok.json()["counts"]["source_rows"] == 3
+
+def test_reconcile_rolls_back_when_report_raises(client, monkeypatch):
+    """对账抛错时整批回滚：不留下已写入的批次与记录（同一事务）。"""
+    from app.mappers import interaction_record_mapper as mod
+
+    original = mod.InteractionRecordMapper.reconcile
+
+    def boom(self, *args, **kwargs):
+        raise RuntimeError("report failed")
+
+    monkeypatch.setattr(mod.InteractionRecordMapper, "reconcile", boom)
+    with pytest.raises(RuntimeError):
+        client.post(
+            "/api/v1/interaction-imports/reconcile",
+            json={"csv_text": CSV_OK, "source_file": "rollback.csv"},
+        )
+    monkeypatch.setattr(mod.InteractionRecordMapper, "reconcile", original)
+
+    from sqlalchemy import select
+
+    from app.models import InteractionImportBatch
+
+    with client.app.state.session_factory() as session:
+        assert session.scalars(select(InteractionImportBatch)).all() == []
