@@ -132,3 +132,24 @@ def test_mapper_blocks_variant_pii_rows(session, demo):
     assert stored[0].outcome == "error"
     assert stored[0].error_code == "PII_VARIANT"
     assert mapper.summarize(batch.id).error_rows == 1
+
+def test_split_identifiers_are_scrubbed_atomically():
+    from app.pii import scrub_text, suspect_pii
+
+    cases = {
+        "回访 138 0013 8000": "[手机号]",
+        "回访 139-0000-0001": "[手机号]",
+        "卡号 6222 0200 0000 0000 019": "[银行卡号]",
+        "证件 1101 0119 9001 0100 11": "[身份证号]",
+    }
+    for raw, marker in cases.items():
+        scrubbed, hits = scrub_text(raw)
+        assert marker in scrubbed, (raw, scrubbed)
+        # 整串一次性替换：不得残留「013 8000」这类碎片
+        assert suspect_pii(scrubbed) == [], (raw, scrubbed)
+        assert hits
+
+    # 标点不能当分隔符，两段不同 PII 各自脱敏、不得互相缝合成假号码
+    scrubbed, hits = scrub_text("手机 13900000001，邮箱 user@example.test")
+    assert scrubbed == "手机 [手机号]，邮箱 [邮箱]"
+    assert hits == ["MOBILE", "EMAIL"]

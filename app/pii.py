@@ -20,12 +20,12 @@ PII_MASKS: dict[str, str] = {
 
 
 # --- 防漏检：分离符/全角变体的二次扫描 -------------------------------------
-# 严格模式只认连续字符；这里把空白与连字符从数字串中间去掉后再扫一遍，
-# 用于发现「138 0013 8000」「１３９…」这类绕过严格模式的写法。
+# 严格模式只认连续字符；下面把「数字之间夹空白或连字符」的写法也当成同一串数字。
 # 只对「数字在前、后面**恰好是空白或连字符**、再跟着数字」的位置触发；
 # 全角逗号等标点经 NFKC 后会变成半角标点，绝不能当成数字分隔符去掉——
 # 否则「手机 139…，邮箱 …」被缝成一条假号码，正常行会被误判为变体。
-_SEP_BETWEEN_DIGITS = re.compile(r"(?<=\d)(?:[\s\u00a0]+|[-\u2010-\u2015])(?=\d)")
+_SEP = r"[\s\u00a0\-\u2010-\u2015]*"
+_SEP_BETWEEN_DIGITS = re.compile(r"(?<=\d)" + _SEP + r"(?=\d)")
 
 
 def normalize_for_scan(text: str | None) -> str:
@@ -55,10 +55,40 @@ def detect_pii(text: str | None) -> list[str]:
     return hits
 
 
+# 允许数字间夹分隔符的「整串」规则：与严格规则一一对应，顺序同为「先长后短」。
+# 用它做整体替换，split 写法会被一次性吃掉，不会留下 013 8000 这类碎片。
+def _joined(prefix: str, rest: list[str]) -> re.Pattern[str]:
+    """把「首段 + 后续字符类」拼成允许中间夹分隔符的整串规则。
+
+    prefix 是首段正则（如 `1[3-9]`、`\d`），rest 是后续每个位置的字符类；
+    相邻两段之间允许 0 个或多个分隔符，两端各加 (?!\d)/(?<!\d) 防止截取长串。
+    """
+    body = prefix + "".join(_SEP + part for part in rest)
+    return re.compile(r"(?<!\d)" + body + r"(?!\d)")
+
+
+_SEPARATED_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
+    ("ID_CARD", _joined(r"\d", [r"\d"] * 16 + [r"[\dXx]"])),
+    ("BANK_CARD", _joined(r"\d", [r"\d"] * 18)),
+    ("MOBILE", _joined(r"1[3-9]", [r"\d"] * 9)),
+]
+
+# 单段文本上限：超过即拒收，不进入解析与写库（防止超大 csv_text 撑爆内存）
+MAX_TEXT_LEN = 200_000
+
+
 def scrub_text(text: str | None) -> tuple[str, list[str]]:
-    """替换 PII 为固定标记，返回 (脱敏文本, 命中类型)。"""
+    """替换 PII 为固定标记，返回 (脱敏文本, 命中类型)。
+
+    先跑「允许分隔符」的整串规则（长号在前），再跑严格规则：这样
+    `138 0013 8000` 会被整体替换成一个标记，而不是先被吃掉一段留下 `013 8000`。
+    """
     value = text or ""
     hits: list[str] = []
+    for code, pattern in _SEPARATED_PATTERNS:
+        value, replaced = pattern.subn(PII_MASKS[code], value)
+        if replaced and code not in hits:
+            hits.append(code)
     for code, pattern in PII_PATTERNS:
         value, replaced = pattern.subn(PII_MASKS[code], value)
         if replaced and code not in hits:

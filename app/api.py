@@ -12,8 +12,16 @@ from .mappers.interaction_record_mapper import InteractionRecordMapper
 from .mappers.source_rows import SourceFormatError, rows_from_csv_text
 
 
+# 单段文本上限：超过即 422，不进入解析与写库（防止超大 csv_text 撑爆内存）
+MAX_TEXT_LEN = 2_000_000
+
+
 class ReconcileRequest(BaseModel):
-    csv_text: str = Field(..., description="源文件 CSV 全文（UTF-8）")
+    csv_text: str = Field(
+        ...,
+        max_length=MAX_TEXT_LEN,
+        description="源文件 CSV 全文（UTF-8），上限 2,000,000 字符",
+    )
     source_file: str = Field("interactions_source.csv", max_length=256)
     as_of: date | None = Field(None, description="对账基准日，默认服务配置")
     write_xlsx: bool = Field(False, description="是否同时生成 xlsx 对账单")
