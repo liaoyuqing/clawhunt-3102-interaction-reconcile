@@ -8,7 +8,14 @@ PII_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("ID_CARD", re.compile(r"(?<!\d)\d{17}[\dXx](?!\d)")),
     ("BANK_CARD", re.compile(r"(?<!\d)\d{19}(?!\d)")),
     ("MOBILE", re.compile(r"(?<!\d)1[3-9]\d{9}(?!\d)")),
-    ("EMAIL", re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")),
+    # 邮箱同样加首尾边界：左侧不许接在标识符字符上、右侧不许再接域名片段，
+    # 否则 /path/user@host.com.txt 这类字串会被当成邮箱而误脱敏（破坏合法文本）。
+    (
+        "EMAIL",
+        re.compile(
+            r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?![A-Za-z0-9.-])"
+        ),
+    ),
 ]
 
 PII_MASKS: dict[str, str] = {
