@@ -152,6 +152,10 @@ def test_residual_scan_is_fail_closed():
     # 业务日期（跟进日期、对账基准日）不是 PII，不得误拒
     assert residual_pii("回访日期 2026-01-01") == []
     assert residual_pii("基准日 2026-03-01 起算") == []
+    # 紧凑日期 / 时间戳（YYYYMMDD、YYYYMMDDhhmmss）同样放行，只有非日期形状的长数字才拒收
+    assert residual_pii("基准日 20260301") == []
+    assert residual_pii("导出时间 20260301120000") == []
+    assert residual_pii("客户号 12345678901234") == ["UNCLASSIFIED_DIGITS"]
 
 
 def test_mapper_blocks_residual_pii_rows(session, demo):

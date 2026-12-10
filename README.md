@@ -109,7 +109,7 @@ python -m pytest -q tests/test_pg16_e2e.py    # 未设 DATABASE_URL 时自动 sk
 - 自然键：`sha256(企业ID | 跟进人ID | 跟进日期 | 跟进方式)`，同一组织内唯一（`deleted_at IS NULL` 的部分唯一索引）。
 - 一个源行可写多种方式，例如「拜访+微信」「电话+邮件」，按方式拆成多条互动记录；逐行结果仍只有一行，`split_extra` 记录拆分新增的条数。
 - 同批次内自然键重复的行判为 `duplicate`，只保留首行，重复行不写库。
-- 逐行结果 `outcome` 五选一：`create` / `update` / `unchanged` / `error` / `duplicate`；错误码：`MISSING_FIELD`、`INVALID_DATE`、`UNKNOWN_METHOD`、`PII_VARIANT`、`PII_RESIDUAL`、`ORPHAN_ENTERPRISE`、`UNMATCHED_FOLLOWER`。
+- 逐行结果 `outcome` 五选一：`create` / `update` / `unchanged` / `error` / `duplicate`；错误码：`MISSING_FIELD`、`INVALID_DATE`、`UNKNOWN_METHOD`、`PII_VARIANT`、`PII_RESIDUAL`（白名单外的长数字串/邮箱/座机，纯日期与时间戳除外）、`ORPHAN_ENTERPRISE`、`UNMATCHED_FOLLOWER`。
 
 ## 数据模型
 
@@ -165,7 +165,7 @@ class CrmDirectory(Protocol):
 
 ## 测试与证据
 
-- `tests/` 共 43 条（未设 `DATABASE_URL` 时 42 passed / 1 skipped；设置后 43 passed）：AC1 矩阵（含独立重算与漂移反向用例）、AC2 4 条孤儿、AC3 报告/xlsx/数据库无原值（含泄漏反向用例、变体与残留兜底）、AC4 7 项齐全、守恒精确数字、未匹配汇总、覆盖信息项、碰撞清单、5 页签、API、Alembic 升降级。
+- `tests/` 共 43 条（未设 `DATABASE_URL` 时 42 passed / 1 skipped；设置后 43 passed）：AC1 矩阵（含独立重算与漂移反向用例）、AC2 4 条孤儿、AC3 报告/xlsx/数据库无原值（含泄漏反向用例、变体与残留兜底；紧凑日期与时间戳不误拒）、AC4 7 项齐全、守恒精确数字、未匹配汇总、覆盖信息项、碰撞清单、5 页签、API、Alembic 升降级。
 - `python scripts/collect_ac_evidence.py` 会重跑端到端演示并生成 `docs/checks/ac-states.log`。
 - `docs/checks/pytest.log` 为最近一次全量测试输出。
 

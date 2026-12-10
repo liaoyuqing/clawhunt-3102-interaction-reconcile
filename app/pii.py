@@ -84,6 +84,9 @@ _SEPARATED_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 # 白名单只认四类；任何未被识别的长数字串或邮箱串一律当变体拒收（fail-closed），
 # 避免「正则没覆盖到的号段/卡 BIN」把原文漏进库。
 _UNCLASSIFIED_DIGITS = re.compile(r"(?<!\d)\d{11,}(?!\d)")
+# 纯日期/时间戳（YYYYMMDD、YYYYMMDDhhmmss）是业务字段而非 PII：命中这些形状不判残留，
+# 否则合法的对账基准日、跟进时间会被 fail-closed 误拒。
+_DATE_LIKE = re.compile(r"^(?:19|20)\d{6}(?:\d{6})?$")
 _UNCLASSIFIED_EMAIL = re.compile(
     r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
 )
@@ -95,7 +98,7 @@ def residual_pii(text: str | None) -> list[str]:
     """脱敏后再扫一遍：返回仍残留的疑似 PII 类别（空列表表示干净）。"""
     value = unicodedata.normalize("NFKC", text or "")
     found: list[str] = []
-    if _UNCLASSIFIED_DIGITS.search(value):
+    if any(not _DATE_LIKE.match(m.group(0)) for m in _UNCLASSIFIED_DIGITS.finditer(value)):
         found.append("UNCLASSIFIED_DIGITS")
     if _UNCLASSIFIED_EMAIL.search(value):
         found.append("UNCLASSIFIED_EMAIL")
