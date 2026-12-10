@@ -51,6 +51,30 @@ def test_workbook_has_exactly_five_named_sheets(demo):
     workbook.close()
 
 
+def test_list_sheets_mask_pii_shaped_names(demo):
+    """孤儿/未匹配/碰撞三类清单同样过脱敏：企业名或姓名里夹带 PII 时不得原样落盘。"""
+    from app.pii import scrub_text
+
+    for sheet in ("孤儿互动", "跟进人未匹配", "自然键碰撞"):
+        joined = " ".join(
+            str(value) for row in _rows(demo["xlsx_path"], sheet) for value in row if value
+        )
+        for raw in ("13900000001", "6222020000000000019", "110101199001010011"):
+            assert raw not in joined, sheet
+        # 清单里的每个名字都必须已过脱敏：再扫一遍不应命中四类 PII
+        assert scrub_text(joined)[1] == [], sheet
+
+
+def test_mask_name_scrubs_pii_inside_name():
+    """企业名/姓名里夹带手机号、证件号时，写进对账单前必须整段替换。"""
+    from app.reconcile.workbook import _mask_name
+
+    masked = _mask_name("星河科技 13900000001 联系人")
+    assert "13900000001" not in masked
+    assert "[手机号]" in masked
+    assert _mask_name("普通企业名") == "普通企业名"
+
+
 def test_collision_sheet_has_no_hash_and_no_raw_name(demo):
     """对账单不落哈希前 12 位，也不落未脱敏的企业名。"""
     values = _rows(demo["xlsx_path"], "自然键碰撞")

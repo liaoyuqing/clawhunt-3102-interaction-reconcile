@@ -414,10 +414,10 @@ def write_reconciliation_workbook(report: dict, path: str | Path) -> str | Path:
         rows=[
             [
                 item["row_no"],
-                item["enterprise_name"],
+                _mask_name(item["enterprise_name"]),
                 item["follow_up_date"],
                 item["method"],
-                item["follower_name"],
+                _mask_name(item["follower_name"]),
                 item["reason"],
             ]
             for item in orphan["details"]["items"]
@@ -435,7 +435,7 @@ def write_reconciliation_workbook(report: dict, path: str | Path) -> str | Path:
         widths={"A": 16, "B": 12, "C": 46, "D": 14},
         rows=[
             [
-                item["follower_name"],
+                _mask_name(item["follower_name"]),
                 item["count"],
                 "、".join(str(no) for no in item["row_nos"]),
                 item["last_date"] or "",
