@@ -19,7 +19,9 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 database_url = os.environ.get("DATABASE_URL") or config.get_main_option("sqlalchemy.url")
-config.set_main_option("sqlalchemy.url", database_url)
+# configparser 会把 % 当插值符，连接串里含百分号编码的口令（如 %40）必须先转义，
+# 否则 alembic 直接抛 ValueError: invalid interpolation syntax。
+config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 target_metadata = Base.metadata
 
 

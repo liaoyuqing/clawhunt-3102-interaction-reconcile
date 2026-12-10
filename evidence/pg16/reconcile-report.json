@@ -1,0 +1,495 @@
+{
+  "report_version": "1.0",
+  "generated_at": "2026-12-10T20:16:48+00:00",
+  "as_of": "2026-03-01",
+  "org_id": "6f1c2d84-0c1a-4c1e-9d0b-2b9a5f3f7a01",
+  "site_id": "0d9a3b52-7c4e-4a2f-8c61-5c2f2d6b8e02",
+  "batch_id": "b376acb4-3159-4161-8948-05edf23a14c0",
+  "source_file": "interactions_source.csv",
+  "source_sha256": "c422253e841d9500458e6c8e33ec79b2fdd9966848f74fa3ddca48e0f5345333",
+  "check_count": 7,
+  "check_codes": [
+    "CONSERVATION",
+    "FOLLOWUP_METHOD_MONTH_MATRIX",
+    "ORPHAN_INTERACTIONS",
+    "UNMATCHED_FOLLOWERS",
+    "PII_IN_NOTES",
+    "MEMBER_COVERAGE",
+    "NATURAL_KEY_COLLISION"
+  ],
+  "overall_status": "warn",
+  "counts": {
+    "source_rows": 48,
+    "created_records": 31,
+    "updated_records": 4,
+    "unchanged_records": 6,
+    "error_rows": 10,
+    "duplicate_rows": 3,
+    "split_extra": 6
+  },
+  "checks": [
+    {
+      "order": 1,
+      "code": "CONSERVATION",
+      "title": "互动条数守恒",
+      "status": "pass",
+      "summary": "源文件 48 行 + 拆分新增 6 条 = 入库结果合计 54 条",
+      "metrics": {
+        "source_rows": 48,
+        "created_records": 31,
+        "updated_records": 4,
+        "unchanged_records": 6,
+        "error_rows": 10,
+        "duplicate_rows": 3,
+        "split_extra": 6,
+        "left_total": 54,
+        "right_total": 54,
+        "difference": 0,
+        "result_total": 41
+      },
+      "details": {
+        "equation": "48 + 6 = 31 + 4 + 6 + 10 + 3",
+        "note": "拆分新增条数来自多方法源行（如「拜访+微信」）展开后的额外记录。"
+      }
+    },
+    {
+      "order": 2,
+      "code": "FOLLOWUP_METHOD_MONTH_MATRIX",
+      "title": "跟进方式 × 月份矩阵",
+      "status": "pass",
+      "summary": "30 格逐格一致，源文件 41 条 = 入库 41 条",
+      "metrics": {
+        "cells": 30,
+        "mismatched_cells": 0,
+        "source_total": 41,
+        "database_total": 41,
+        "records_checked": 41
+      },
+      "details": {
+        "months": [
+          "2025-09",
+          "2025-10",
+          "2025-11",
+          "2025-12",
+          "2026-01",
+          "2026-02"
+        ],
+        "methods": [
+          {
+            "method": "visit",
+            "label": "拜访",
+            "cells": {
+              "2025-09": {
+                "source": 2,
+                "database": 2
+              },
+              "2025-10": {
+                "source": 2,
+                "database": 2
+              },
+              "2025-11": {
+                "source": 1,
+                "database": 1
+              },
+              "2025-12": {
+                "source": 2,
+                "database": 2
+              },
+              "2026-01": {
+                "source": 3,
+                "database": 3
+              },
+              "2026-02": {
+                "source": 2,
+                "database": 2
+              }
+            },
+            "source_total": 12,
+            "database_total": 12
+          },
+          {
+            "method": "call",
+            "label": "电话",
+            "cells": {
+              "2025-09": {
+                "source": 1,
+                "database": 1
+              },
+              "2025-10": {
+                "source": 1,
+                "database": 1
+              },
+              "2025-11": {
+                "source": 2,
+                "database": 2
+              },
+              "2025-12": {
+                "source": 2,
+                "database": 2
+              },
+              "2026-01": {
+                "source": 0,
+                "database": 0
+              },
+              "2026-02": {
+                "source": 2,
+                "database": 2
+              }
+            },
+            "source_total": 8,
+            "database_total": 8
+          },
+          {
+            "method": "wechat",
+            "label": "微信",
+            "cells": {
+              "2025-09": {
+                "source": 2,
+                "database": 2
+              },
+              "2025-10": {
+                "source": 1,
+                "database": 1
+              },
+              "2025-11": {
+                "source": 2,
+                "database": 2
+              },
+              "2025-12": {
+                "source": 1,
+                "database": 1
+              },
+              "2026-01": {
+                "source": 2,
+                "database": 2
+              },
+              "2026-02": {
+                "source": 1,
+                "database": 1
+              }
+            },
+            "source_total": 9,
+            "database_total": 9
+          },
+          {
+            "method": "email",
+            "label": "邮件",
+            "cells": {
+              "2025-09": {
+                "source": 1,
+                "database": 1
+              },
+              "2025-10": {
+                "source": 1,
+                "database": 1
+              },
+              "2025-11": {
+                "source": 1,
+                "database": 1
+              },
+              "2025-12": {
+                "source": 1,
+                "database": 1
+              },
+              "2026-01": {
+                "source": 1,
+                "database": 1
+              },
+              "2026-02": {
+                "source": 2,
+                "database": 2
+              }
+            },
+            "source_total": 7,
+            "database_total": 7
+          },
+          {
+            "method": "event",
+            "label": "活动",
+            "cells": {
+              "2025-09": {
+                "source": 0,
+                "database": 0
+              },
+              "2025-10": {
+                "source": 1,
+                "database": 1
+              },
+              "2025-11": {
+                "source": 1,
+                "database": 1
+              },
+              "2025-12": {
+                "source": 1,
+                "database": 1
+              },
+              "2026-01": {
+                "source": 1,
+                "database": 1
+              },
+              "2026-02": {
+                "source": 1,
+                "database": 1
+              }
+            },
+            "source_total": 5,
+            "database_total": 5
+          }
+        ],
+        "drift": [],
+        "note": "源文件侧仅统计成功入库的行（新增/更新/未变化），多方法行按方法展开。"
+      }
+    },
+    {
+      "order": 3,
+      "code": "ORPHAN_INTERACTIONS",
+      "title": "孤儿互动",
+      "status": "warn",
+      "summary": "4 条孤儿互动已列入清单（6, 19, 33, 45 行）",
+      "metrics": {
+        "orphan_count": 4,
+        "rows": [
+          6,
+          19,
+          33,
+          45
+        ]
+      },
+      "details": {
+        "items": [
+          {
+            "row_no": 6,
+            "enterprise_name": "星海智造（苏州）有限公司",
+            "follow_up_date": "2025-10-14",
+            "method": "拜访",
+            "follower_name": "陈立",
+            "reason": "企业名称在会员企业中无匹配"
+          },
+          {
+            "row_no": 19,
+            "enterprise_name": "蓝湾生物科技有限公司",
+            "follow_up_date": "2025-12-03",
+            "method": "电话",
+            "follower_name": "周敏",
+            "reason": "企业名称在会员企业中无匹配"
+          },
+          {
+            "row_no": 33,
+            "enterprise_name": "拓野新能源有限公司",
+            "follow_up_date": "2026-01-21",
+            "method": "微信",
+            "follower_name": "林一舟",
+            "reason": "企业名称在会员企业中无匹配"
+          },
+          {
+            "row_no": 45,
+            "enterprise_name": "万象汇餐饮管理有限公司",
+            "follow_up_date": "2026-02-09",
+            "method": "邮件",
+            "follower_name": "许安",
+            "reason": "企业名称在会员企业中无匹配"
+          }
+        ],
+        "note": "孤儿互动未入库，需人工补录企业或确认线索来源。"
+      }
+    },
+    {
+      "order": 4,
+      "code": "UNMATCHED_FOLLOWERS",
+      "title": "跟进人未匹配",
+      "status": "warn",
+      "summary": "3 个跟进人未匹配，共 4 行",
+      "metrics": {
+        "unmatched_names": 3,
+        "unmatched_rows": 4
+      },
+      "details": {
+        "items": [
+          {
+            "follower_name": "顾南",
+            "count": 2,
+            "row_nos": [
+              12,
+              21
+            ],
+            "last_date": "2025-11-20"
+          },
+          {
+            "follower_name": "白露",
+            "count": 1,
+            "row_nos": [
+              40
+            ],
+            "last_date": "2026-02-05"
+          },
+          {
+            "follower_name": "陆晨",
+            "count": 1,
+            "row_nos": [
+              27
+            ],
+            "last_date": "2025-12-18"
+          }
+        ],
+        "note": "按源文件原始姓名汇总；未匹配行未入库。"
+      }
+    },
+    {
+      "order": 5,
+      "code": "PII_IN_NOTES",
+      "title": "正文脱敏",
+      "status": "warn",
+      "summary": "5 条正文触发 PII，已脱敏入库",
+      "metrics": {
+        "rows_with_pii": 5,
+        "detections": 9,
+        "types": {
+          "MOBILE": 4,
+          "EMAIL": 3,
+          "ID_CARD": 1,
+          "BANK_CARD": 1
+        },
+        "stored_rows_scanned": 41,
+        "leak_count": 0
+      },
+      "details": {
+        "rows": [
+          {
+            "row_no": 13,
+            "types": [
+              "MOBILE",
+              "EMAIL"
+            ]
+          },
+          {
+            "row_no": 18,
+            "types": [
+              "ID_CARD"
+            ]
+          },
+          {
+            "row_no": 29,
+            "types": [
+              "BANK_CARD",
+              "MOBILE"
+            ]
+          },
+          {
+            "row_no": 44,
+            "types": [
+              "MOBILE",
+              "EMAIL"
+            ]
+          },
+          {
+            "row_no": 49,
+            "types": [
+              "MOBILE",
+              "EMAIL"
+            ]
+          }
+        ],
+        "leak_rows": [],
+        "note": "只输出行号与类型，不输出任何原值；入库正文中的命中片段已替换为固定标记。"
+      }
+    },
+    {
+      "order": 6,
+      "code": "MEMBER_COVERAGE",
+      "title": "会员企业互动覆盖",
+      "status": "info",
+      "summary": "active 会员 17 家，最近 180 天无互动 3 家（信息项，不判失败）",
+      "metrics": {
+        "active_enterprises": 17,
+        "covered": 14,
+        "missing": 3
+      },
+      "details": {
+        "as_of": "2026-03-01",
+        "cutoff": "2025-09-02",
+        "items": [
+          {
+            "enterprise_id": "37e08903-d7c4-4ed9-b912-f905ddaab76c",
+            "name": "合川物流",
+            "last_interaction_on": null,
+            "days_since": null
+          },
+          {
+            "enterprise_id": "a327d23e-0c26-4c6b-9619-a226c814e083",
+            "name": "沐阳新材",
+            "last_interaction_on": null,
+            "days_since": null
+          },
+          {
+            "enterprise_id": "6647d447-d361-4f7f-a847-b5d0914a474e",
+            "name": "阅山文化",
+            "last_interaction_on": null,
+            "days_since": null
+          }
+        ],
+        "note": "仅统计 status=active 的会员企业；本项为信息项，不参与成败判定。"
+      }
+    },
+    {
+      "order": 7,
+      "code": "NATURAL_KEY_COLLISION",
+      "title": "自然键碰撞",
+      "status": "warn",
+      "summary": "3 组自然键碰撞，共 3 行判为重复",
+      "metrics": {
+        "collision_groups": 3,
+        "duplicate_rows": 3
+      },
+      "details": {
+        "items": [
+          {
+            "natural_key": "cbc8fa059fea",
+            "enterprise_name": "澄明医疗",
+            "follow_up_date": "2025-10-09",
+            "method": "电话",
+            "row_nos": [
+              9,
+              14
+            ],
+            "first_row_no": 9,
+            "duplicate_row_nos": [
+              14
+            ],
+            "note": "同批次内自然键相同，后续行判为重复并跳过入库"
+          },
+          {
+            "natural_key": "451d30d66d98",
+            "enterprise_name": "砺行教育",
+            "follow_up_date": "2025-11-27",
+            "method": "电话",
+            "row_nos": [
+              24,
+              30
+            ],
+            "first_row_no": 24,
+            "duplicate_row_nos": [
+              30
+            ],
+            "note": "同批次内自然键相同，后续行判为重复并跳过入库"
+          },
+          {
+            "natural_key": "559dcb1adf38",
+            "enterprise_name": "恒逸供应链",
+            "follow_up_date": "2026-01-27",
+            "method": "拜访",
+            "row_nos": [
+              41,
+              47
+            ],
+            "first_row_no": 41,
+            "duplicate_row_nos": [
+              47
+            ],
+            "note": "同批次内自然键相同，后续行判为重复并跳过入库"
+          }
+        ],
+        "note": "自然键 = 企业 + 跟进人 + 日期 + 跟进方式；列出以便人工确认不是误判。"
+      }
+    }
+  ]
+}

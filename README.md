@@ -14,7 +14,7 @@
 | 含预埋差异的虚构样例 | `samples/*.csv`、`scripts/gen_samples.py` |
 | FastAPI 接口 | `app/api.py` |
 | Alembic 迁移 | `alembic/versions/0001_interaction_reconcile.py` |
-| pytest 测试 | `tests/`（37 条） |
+| pytest 测试 | `tests/`（41 条，含 PG16 端到端） |
 | 样例对账单与截图 | `evidence/` |
 | 验收证据 | `docs/checks/ac-states.log`、`docs/checks/pytest.log` |
 
@@ -52,6 +52,7 @@ scripts/
   demo_reconcile.py         端到端演示：建库、导入、对账、输出 JSON/xlsx
   render_screenshot.py      xlsx → PDF → PNG（可选，需要 LibreOffice）
   collect_ac_evidence.py    跑演示并落地 AC1–AC4 证据
+  pg16_e2e.py               真实 PostgreSQL 16 端到端（迁移 + 导入 + 对账）
 samples/                    虚构样例：会员企业、跟进人、上一批、本批
 tests/                      pytest 测试
 evidence/                   样例报告、对账单、截图
@@ -82,6 +83,13 @@ alembic upgrade head
 uvicorn app.api:create_app --factory
 ```
 
+真实 PG16 端到端（建独立 schema → 迁移 → 导入两批 → 对账，末行打印 `RESULT: PG16 END-TO-END OK`）：
+
+```bash
+python scripts/pg16_e2e.py
+python -m pytest -q tests/test_pg16_e2e.py    # 未设 DATABASE_URL 时自动 skip
+```
+
 ## 7 项检查
 
 | # | 代码 | 口径 | 状态规则 |
@@ -101,7 +109,7 @@ uvicorn app.api:create_app --factory
 - 自然键：`sha256(企业ID | 跟进人ID | 跟进日期 | 跟进方式)`，同一组织内唯一（`deleted_at IS NULL` 的部分唯一索引）。
 - 一个源行可写多种方式，例如「拜访+微信」「电话+邮件」，按方式拆成多条互动记录；逐行结果仍只有一行，`split_extra` 记录拆分新增的条数。
 - 同批次内自然键重复的行判为 `duplicate`，只保留首行，重复行不写库。
-- 逐行结果 `outcome` 五选一：`create` / `update` / `unchanged` / `error` / `duplicate`；错误码：`MISSING_FIELD`、`INVALID_DATE`、`UNKNOWN_METHOD`、`ORPHAN_ENTERPRISE`、`UNMATCHED_FOLLOWER`。
+- 逐行结果 `outcome` 五选一：`create` / `update` / `unchanged` / `error` / `duplicate`；错误码：`MISSING_FIELD`、`INVALID_DATE`、`UNKNOWN_METHOD`、`PII_VARIANT`、`ORPHAN_ENTERPRISE`、`UNMATCHED_FOLLOWER`。
 
 ## 数据模型
 
@@ -157,14 +165,14 @@ class CrmDirectory(Protocol):
 
 ## 测试与证据
 
-- `tests/` 共 37 条：AC1 矩阵（含独立重算与漂移反向用例）、AC2 4 条孤儿、AC3 报告/xlsx/数据库无原值（含泄漏反向用例）、AC4 7 项齐全、守恒精确数字、未匹配汇总、覆盖信息项、碰撞清单、5 页签、API、Alembic 升降级。
+- `tests/` 共 41 条（未设 `DATABASE_URL` 时 40 passed / 1 skipped；设置后 41 passed）：AC1 矩阵（含独立重算与漂移反向用例）、AC2 4 条孤儿、AC3 报告/xlsx/数据库无原值（含泄漏反向用例）、AC4 7 项齐全、守恒精确数字、未匹配汇总、覆盖信息项、碰撞清单、5 页签、API、Alembic 升降级。
 - `python scripts/collect_ac_evidence.py` 会重跑端到端演示并生成 `docs/checks/ac-states.log`。
 - `docs/checks/pytest.log` 为最近一次全量测试输出。
 
 ## 边界声明
 
 - 仓库内自动化测试与演示使用 SQLite（内存/文件），目的是零外部依赖即可复现；生产目标是 PostgreSQL 16，模型与迁移使用 SQLAlchemy 通用类型（`Uuid`、`DateTime(timezone=True)`、部分唯一索引同时声明 `sqlite_where` 与 `postgresql_where`），可直接在 PG16 上执行 `alembic upgrade head`。
-- 未在本机启动真实 PG16 实例做端到端联调；如需，设置 `DATABASE_URL` 后执行迁移与演示脚本即可。
+- PostgreSQL 16 端到端已实测通过（`scripts/pg16_e2e.py`，PostgreSQL 16.16）：`alembic upgrade head` 成功，导入与对账计数与 SQLite 逐字一致（48/6/31/4/6/10/3），7 项检查状态一致。CI 仍以 SQLite 为准，避免把外部数据库设为必需前置。
 - 样例对账单截图由 LibreOffice 渲染，仅用于人工核对版式，不参与自动化断言。
 
 ## 安全与合规
