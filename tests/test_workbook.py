@@ -1,0 +1,54 @@
+"""对账单 xlsx 的页签、矩阵与清单内容抽查。"""
+from __future__ import annotations
+
+from openpyxl import load_workbook
+
+
+def _rows(path, name):
+    workbook = load_workbook(path, read_only=True)
+    sheet = workbook[name]
+    values = [[cell.value for cell in row] for row in sheet.iter_rows()]
+    workbook.close()
+    return values
+
+
+def test_matrix_sheet_has_months_and_three_blocks(demo):
+    values = _rows(demo["xlsx_path"], "跟进方式×月份矩阵")
+    flat = [value for row in values for value in row if value is not None]
+    for month in ("2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02"):
+        assert month in flat
+    for method in ("拜访", "电话", "微信", "邮件", "活动"):
+        assert method in flat
+    for block in (
+        "一、源文件计数",
+        "二、入库结果计数",
+        "三、逐格差异（入库 − 源文件，全 0 即一致）",
+    ):
+        assert block in flat
+    assert 41 in flat
+    assert 0 in flat
+
+
+def test_orphan_sheet_lists_four_rows(demo):
+    values = _rows(demo["xlsx_path"], "孤儿互动")
+    row_nos = {row[0] for row in values if isinstance(row[0], int)}
+    assert row_nos == {6, 19, 33, 45}
+    names = {row[1] for row in values if row[1]}
+    assert "星海智造（苏州）有限公司" in names
+    assert "万象汇餐饮管理有限公司" in names
+
+
+def test_unmatched_and_collision_sheets(demo):
+    values = _rows(demo["xlsx_path"], "跟进人未匹配")
+    names = {row[0] for row in values if isinstance(row[1], int)}
+    assert names == {"顾南", "陆晨", "白露"}
+    collision_values = _rows(demo["xlsx_path"], "自然键碰撞")
+    joined = " ".join(str(value) for row in collision_values for value in row if value)
+    assert "14" in joined and "30" in joined and "47" in joined
+
+
+def test_workbook_properties(demo):
+    workbook = load_workbook(demo["xlsx_path"], read_only=True)
+    assert workbook.properties.title == "互动记录对账单（虚构样例）"
+    assert workbook.properties.creator == "S2-IMP-026 interaction reconcile"
+    workbook.close()

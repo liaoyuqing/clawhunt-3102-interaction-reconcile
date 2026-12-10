@@ -1,0 +1,26 @@
+# 订单 3102 验收证据（自动生成，请勿手改）
+# 生成时间: 2026-12-10T12:56:29+00:00
+# 命令: python scripts/collect_ac_evidence.py
+# 数据库: build/ac-evidence/ac.sqlite3
+# 报告: build/ac-evidence/reconcile-report.json
+# 对账单: build/ac-evidence/reconciliation-report.xlsx
+
+AC1 矩阵逐格一致：PASS
+  30 格 / 0 格不一致 / 源文件 41 条 = 入库 41 条
+  证据: build/ac-evidence/reconcile-report.json#checks[FOLLOWUP_METHOD_MONTH_MATRIX]
+AC2 孤儿互动 4 条：PASS
+  行号 6, 19, 33, 45
+  行 6: 星海智造（苏州）有限公司 / 2025-10-14 / 拜访 / 陈立
+  行 19: 蓝湾生物科技有限公司 / 2025-12-03 / 电话 / 周敏
+  行 33: 拓野新能源有限公司 / 2026-01-21 / 微信 / 林一舟
+  行 45: 万象汇餐饮管理有限公司 / 2026-02-09 / 邮件 / 许安
+  证据: build/ac-evidence/reconcile-report.json#checks[ORPHAN_INTERACTIONS]
+AC3 报告/对账单/数据库无 PII 原值：PASS
+  5 条正文触发 9 次命中，leak_count=0；扫描 9 个原值
+  报告命中 0 / xlsx 命中 0 / 数据库命中 0
+  证据: build/ac-evidence/reconcile-report.json#checks[PII_IN_NOTES]
+AC4 7 项检查齐全：PASS
+  CONSERVATION, FOLLOWUP_METHOD_MONTH_MATRIX, ORPHAN_INTERACTIONS, UNMATCHED_FOLLOWERS, PII_IN_NOTES, MEMBER_COVERAGE, NATURAL_KEY_COLLISION
+  证据: build/ac-evidence/reconcile-report.json#check_codes
+
+结论: 4/4 PASS
