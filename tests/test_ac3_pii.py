@@ -146,6 +146,12 @@ def test_residual_scan_is_fail_closed():
         assert residual_pii(scrub_text(raw)[0]) == [], raw
     # 匹配不到的白名单邮箱写法（无 TLD）也要被兜住
     assert residual_pii("联系 user@localhost") == []
+    # 固话/座机不在四类白名单里，残留扫描同样拒收
+    assert residual_pii("座机 010-12345678") == ["UNCLASSIFIED_LANDLINE"]
+    assert residual_pii("座机 0571 88889999") == ["UNCLASSIFIED_LANDLINE"]
+    # 业务日期（跟进日期、对账基准日）不是 PII，不得误拒
+    assert residual_pii("回访日期 2026-01-01") == []
+    assert residual_pii("基准日 2026-03-01 起算") == []
 
 
 def test_mapper_blocks_residual_pii_rows(session, demo):

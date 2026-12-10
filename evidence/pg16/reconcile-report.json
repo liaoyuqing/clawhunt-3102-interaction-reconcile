@@ -1,10 +1,10 @@
 {
   "report_version": "1.0",
-  "generated_at": "2026-12-10T20:16:48+00:00",
+  "generated_at": "2026-12-10T20:44:18+00:00",
   "as_of": "2026-03-01",
   "org_id": "6f1c2d84-0c1a-4c1e-9d0b-2b9a5f3f7a01",
   "site_id": "0d9a3b52-7c4e-4a2f-8c61-5c2f2d6b8e02",
-  "batch_id": "b376acb4-3159-4161-8948-05edf23a14c0",
+  "batch_id": "05dd0ca5-f87d-4388-b2fe-4c70701b5154",
   "source_file": "interactions_source.csv",
   "source_sha256": "c422253e841d9500458e6c8e33ec79b2fdd9966848f74fa3ddca48e0f5345333",
   "check_count": 7,
@@ -409,19 +409,19 @@
         "cutoff": "2025-09-02",
         "items": [
           {
-            "enterprise_id": "37e08903-d7c4-4ed9-b912-f905ddaab76c",
+            "enterprise_id": "19860c3c-e064-41aa-ab21-7483f283291c",
             "name": "合川物流",
             "last_interaction_on": null,
             "days_since": null
           },
           {
-            "enterprise_id": "a327d23e-0c26-4c6b-9619-a226c814e083",
+            "enterprise_id": "b4aede48-ebca-4871-adb6-660722e08f81",
             "name": "沐阳新材",
             "last_interaction_on": null,
             "days_since": null
           },
           {
-            "enterprise_id": "6647d447-d361-4f7f-a847-b5d0914a474e",
+            "enterprise_id": "eb034f99-d682-4143-9662-374fc28e984f",
             "name": "阅山文化",
             "last_interaction_on": null,
             "days_since": null
@@ -443,7 +443,7 @@
       "details": {
         "items": [
           {
-            "natural_key": "cbc8fa059fea",
+            "natural_key": "687fe4cada91",
             "enterprise_name": "澄明医疗",
             "follow_up_date": "2025-10-09",
             "method": "电话",
@@ -458,7 +458,7 @@
             "note": "同批次内自然键相同，后续行判为重复并跳过入库"
           },
           {
-            "natural_key": "451d30d66d98",
+            "natural_key": "6ee9666bdbea",
             "enterprise_name": "砺行教育",
             "follow_up_date": "2025-11-27",
             "method": "电话",
@@ -473,7 +473,7 @@
             "note": "同批次内自然键相同，后续行判为重复并跳过入库"
           },
           {
-            "natural_key": "559dcb1adf38",
+            "natural_key": "234a80751d46",
             "enterprise_name": "恒逸供应链",
             "follow_up_date": "2026-01-27",
             "method": "拜访",

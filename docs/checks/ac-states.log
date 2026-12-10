@@ -1,5 +1,5 @@
 # 订单 3102 验收证据（自动生成，请勿手改）
-# 生成时间: 2026-12-10T20:35:43+00:00
+# 生成时间: 2026-12-10T20:45:04+00:00
 # 命令: python scripts/collect_ac_evidence.py
 # 数据库: build/ac-evidence/ac.sqlite3
 # 报告: build/ac-evidence/reconcile-report.json

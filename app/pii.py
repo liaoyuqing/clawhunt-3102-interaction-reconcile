@@ -87,6 +87,8 @@ _UNCLASSIFIED_DIGITS = re.compile(r"(?<!\d)\d{11,}(?!\d)")
 _UNCLASSIFIED_EMAIL = re.compile(
     r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
 )
+# 固话/座机（区号 0 开头 + 7~8 位）：不在四类白名单里，但同样是联系方式，按残留拒收。
+_UNCLASSIFIED_LANDLINE = re.compile(r"(?<!\d)0\d{2,3}[-\s]?\d{7,8}(?!\d)")
 
 
 def residual_pii(text: str | None) -> list[str]:
@@ -97,6 +99,8 @@ def residual_pii(text: str | None) -> list[str]:
         found.append("UNCLASSIFIED_DIGITS")
     if _UNCLASSIFIED_EMAIL.search(value):
         found.append("UNCLASSIFIED_EMAIL")
+    if _UNCLASSIFIED_LANDLINE.search(value):
+        found.append("UNCLASSIFIED_LANDLINE")
     return found
 
 

@@ -83,7 +83,7 @@ alembic upgrade head
 uvicorn app.api:create_app --factory
 ```
 
-真实 PG16 端到端（建独立 schema → 迁移 → 导入两批 → 对账，末行打印 `RESULT: PG16 END-TO-END OK`）：
+真实 PG16 端到端（新建一次性 schema `clawhunt_e2e_<时间戳>` → 迁移 → 导入两批 → 对账 → 只清理本次自建 schema，末行打印 `RESULT: PG16 END-TO-END OK`）：
 
 ```bash
 python scripts/pg16_e2e.py
@@ -172,7 +172,7 @@ class CrmDirectory(Protocol):
 ## 边界声明
 
 - 仓库内自动化测试与演示使用 SQLite（内存/文件），目的是零外部依赖即可复现；生产目标是 PostgreSQL 16，模型与迁移使用 SQLAlchemy 通用类型（`Uuid`、`DateTime(timezone=True)`、部分唯一索引同时声明 `sqlite_where` 与 `postgresql_where`），可直接在 PG16 上执行 `alembic upgrade head`。
-- PostgreSQL 16 端到端已实测通过（`scripts/pg16_e2e.py`，PostgreSQL 16.16）：`alembic upgrade head` 成功，导入与对账计数与 SQLite 逐字一致（48/6/31/4/6/10/3），7 项检查状态一致。CI 仍以 SQLite 为准，避免把外部数据库设为必需前置。
+- PostgreSQL 16 端到端已实测通过（`scripts/pg16_e2e.py`，PostgreSQL 16.16）：`alembic upgrade head` 成功，导入与对账计数与 SQLite 逐字一致（48/6/31/4/6/10/3），7 项检查状态一致。脚本不做破坏性清理：每轮新建带时间戳的一次性 schema（非 `clawhunt_` 前缀直接拒跑），结束只 DROP 自己建的那个，不影响库内既有 schema 与数据。CI 仍以 SQLite 为准，避免把外部数据库设为必需前置。
 - 样例对账单截图由 LibreOffice 渲染，仅用于人工核对版式，不参与自动化断言。
 
 ## 安全与合规

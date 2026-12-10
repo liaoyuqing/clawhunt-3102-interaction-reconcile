@@ -3,15 +3,16 @@
 只用环境变量取连接串，不写死任何口令：
     DATABASE_URL=postgresql+psycopg://<user>:<pwd>@<host>:<port>/<db> python scripts/pg16_e2e.py
 
-做法：为本次运行创建独立 schema（默认 clawhunt_3102），把 search_path 固定在该 schema，
-再执行 alembic 迁移、导入两批虚构样例、跑对账钩子并输出 JSON/xlsx，最后比对计数值。
+做法：为本次运行创建**一次性独立 schema**（前缀 clawhunt_ + 时间戳，绝不 DROP 任何既有 schema），
+把 search_path 固定在该 schema，再执行 alembic 迁移、导入两批虚构样例、跑对账钩子并输出
+JSON/xlsx，比对计数值后自行清理本次创建的 schema。
 """
 from __future__ import annotations
 
 import json
 import os
 import sys
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.parse import quote
 
@@ -24,7 +25,11 @@ from app.config import Settings  # noqa: E402
 from app.db import build_engine, build_session_factory  # noqa: E402
 from app.services.pipeline import run_demo  # noqa: E402
 
-SCHEMA = os.environ.get("CLAWHUNT_SCHEMA", "clawhunt_3102")
+_STAMP = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
+SCHEMA = os.environ.get("CLAWHUNT_SCHEMA") or f"clawhunt_e2e_{_STAMP}"
+if not SCHEMA.startswith("clawhunt_"):
+    print("schema 名必须以 clawhunt_ 开头，拒绝执行以免影响既有数据")
+    raise SystemExit(2)
 EXPECTED = {
     "source_rows": 48,
     "split_extra": 6,
@@ -49,9 +54,8 @@ def main() -> int:
 
     admin = create_engine(base_url, future=True)
     with admin.begin() as conn:
-        # 每次从空 schema 开始：样例的 31 新增 / 6 未变化只在首次导入成立，
-        # 复用上次的 schema 会变成 0 新增 37 未变化（重复运行时的事实结果）。
-        conn.execute(text(f'DROP SCHEMA IF EXISTS "{SCHEMA}" CASCADE'))
+        # 只新建一次性 schema；样例的 31 新增 / 6 未变化只在空库首次导入成立，
+        # 因此每次都从新 schema 起跑，但绝不 DROP 既有 schema（不做破坏性清理）。
         conn.execute(text(f'CREATE SCHEMA "{SCHEMA}"'))
         version = conn.execute(text("select version()")).scalar_one()
     admin.dispose()
@@ -102,6 +106,11 @@ def main() -> int:
         return 1
 
     engine.dispose()
+    # 只清理本脚本自己创建的 schema（前缀已校验），失败也不影响既有数据
+    cleanup = create_engine(base_url, future=True)
+    with cleanup.begin() as conn:
+        conn.execute(text(f'DROP SCHEMA IF EXISTS "{SCHEMA}" CASCADE'))
+    cleanup.dispose()
     print("RESULT: PG16 END-TO-END OK")
     return 0
 
