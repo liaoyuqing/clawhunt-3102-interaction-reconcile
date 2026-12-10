@@ -215,3 +215,15 @@ def test_split_identifiers_are_scrubbed_atomically():
     scrubbed, hits = scrub_text("手机 13900000001，邮箱 user@example.test")
     assert scrubbed == "手机 [手机号]，邮箱 [邮箱]"
     assert hits == ["MOBILE", "EMAIL"]
+
+def test_nested_long_digit_string_leaves_no_fragment():
+    """长串里套着短号段（重叠/嵌套）时反复扫描，不得留下残片。"""
+    from app.pii import residual_pii, scrub_text, suspect_pii
+
+    raw = "合并备注 6222020000000000199 与 110101199001010011"
+    scrubbed, hits = scrub_text(raw)
+    assert "6222020000000000199" not in scrubbed
+    assert "110101199001010011" not in scrubbed
+    assert residual_pii(scrubbed) == [], scrubbed
+    assert suspect_pii(scrubbed) == [], scrubbed
+    assert hits

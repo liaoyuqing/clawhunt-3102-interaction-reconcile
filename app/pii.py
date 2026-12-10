@@ -135,12 +135,23 @@ def scrub_text(text: str | None) -> tuple[str, list[str]]:
     """
     value = text or ""
     hits: list[str] = []
-    for code, pattern in _SEPARATED_PATTERNS:
-        value, replaced = pattern.subn(PII_MASKS[code], value)
-        if replaced and code not in hits:
-            hits.append(code)
-    for code, pattern in PII_PATTERNS:
-        value, replaced = pattern.subn(PII_MASKS[code], value)
-        if replaced and code not in hits:
-            hits.append(code)
+    # 嵌套/重叠：长数字串里可能套着短号段（如 19 位串含 18 位身份证）。
+    # 单轮替换后拼出的新串仍可能构成另一条规则，故反复扫到不再变化（最多 4 轮），
+    # 保证不留下「被吃了一段」的残片；掩码本身不含数字与 @，不会无限循环。
+    for _ in range(4):
+        changed = False
+        for code, pattern in _SEPARATED_PATTERNS:
+            value, replaced = pattern.subn(PII_MASKS[code], value)
+            if replaced:
+                changed = True
+                if code not in hits:
+                    hits.append(code)
+        for code, pattern in PII_PATTERNS:
+            value, replaced = pattern.subn(PII_MASKS[code], value)
+            if replaced:
+                changed = True
+                if code not in hits:
+                    hits.append(code)
+        if not changed:
+            break
     return value, hits
