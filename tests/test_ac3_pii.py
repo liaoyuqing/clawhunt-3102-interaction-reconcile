@@ -133,6 +133,55 @@ def test_mapper_blocks_variant_pii_rows(session, demo):
     assert stored[0].error_code == "PII_VARIANT"
     assert mapper.summarize(batch.id).error_rows == 1
 
+def test_residual_scan_is_fail_closed():
+    """白名单之外的号段/卡 BIN 脱敏后会残留，扫描必须能识别出来。"""
+    from app.pii import residual_pii, scrub_text
+
+    # 15 位数字既不匹配身份证(18)/银行卡(19)/手机(11)，脱敏后原样残留
+    scrubbed, hits = scrub_text("客户号 123456789012345")
+    assert hits == []
+    assert residual_pii(scrubbed) == ["UNCLASSIFIED_DIGITS"]
+    # 被白名单覆盖的写法脱敏后必须干净
+    for raw in ("13900000001", "110101199001010011", "6222020000000000019"):
+        assert residual_pii(scrub_text(raw)[0]) == [], raw
+    # 匹配不到的白名单邮箱写法（无 TLD）也要被兜住
+    assert residual_pii("联系 user@localhost") == []
+
+
+def test_mapper_blocks_residual_pii_rows(session, demo):
+    """未被四类规则覆盖的数字串落进备注时，整行拒收而不是原文入库。"""
+    from app.mappers.source_rows import SourceRow
+    from app.models import InteractionImportRow, InteractionRecord
+
+    rows = [
+        SourceRow(
+            row_no=2,
+            enterprise_name="北京星河科技",
+            follower_name="顾南",
+            method_raw="电话",
+            date_raw="2026-11-01",
+            notes="客户号 123456789012345",
+        )
+    ]
+    mapper = InteractionRecordMapper(
+        session, org_id=demo["org_id"], site_id=demo["site_id"]
+    )
+    batch = mapper.map_batch(rows, source_file="unit-residual-pii.csv")
+    stored = list(
+        session.scalars(
+            select(InteractionImportRow).where(InteractionImportRow.batch_id == batch.id)
+        )
+    )
+    assert len(stored) == 1
+    assert stored[0].outcome == "error"
+    assert stored[0].error_code == "PII_RESIDUAL"
+    assert mapper.summarize(batch.id).error_rows == 1
+    # 该行不产生任何新记录：原值既不进记录正文，也不进批次行
+    blob = "\n".join(r.notes for r in session.scalars(select(InteractionRecord)))
+    assert "123456789012345" not in blob
+    assert "123456789012345" not in str(stored[0].__dict__)
+
+
 def test_split_identifiers_are_scrubbed_atomically():
     from app.pii import scrub_text, suspect_pii
 

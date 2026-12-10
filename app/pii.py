@@ -80,6 +80,26 @@ _SEPARATED_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("MOBILE", _joined(r"1[3-9]", [r"\d"] * 9)),
 ]
 
+# --- 兜底：脱敏后仍残留「像 PII 但不是四类白名单」的串 --------------------
+# 白名单只认四类；任何未被识别的长数字串或邮箱串一律当变体拒收（fail-closed），
+# 避免「正则没覆盖到的号段/卡 BIN」把原文漏进库。
+_UNCLASSIFIED_DIGITS = re.compile(r"(?<!\d)\d{11,}(?!\d)")
+_UNCLASSIFIED_EMAIL = re.compile(
+    r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
+)
+
+
+def residual_pii(text: str | None) -> list[str]:
+    """脱敏后再扫一遍：返回仍残留的疑似 PII 类别（空列表表示干净）。"""
+    value = unicodedata.normalize("NFKC", text or "")
+    found: list[str] = []
+    if _UNCLASSIFIED_DIGITS.search(value):
+        found.append("UNCLASSIFIED_DIGITS")
+    if _UNCLASSIFIED_EMAIL.search(value):
+        found.append("UNCLASSIFIED_EMAIL")
+    return found
+
+
 # 单段文本上限：超过即拒收，不进入解析与写库（防止超大 csv_text 撑爆内存）
 MAX_TEXT_LEN = 200_000
 

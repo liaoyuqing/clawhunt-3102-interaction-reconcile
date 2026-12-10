@@ -19,7 +19,7 @@ from ..models import (
 )
 from ..natural_key import build_natural_key
 from ..normalize import month_key, normalize_methods, parse_follow_up_date
-from ..pii import scrub_text, suspect_pii
+from ..pii import residual_pii, scrub_text, suspect_pii
 from .source_rows import SourceRow, read_source_file
 
 OUTCOME_CREATE = "create"
@@ -35,6 +35,7 @@ ERROR_UNKNOWN_METHOD = "UNKNOWN_METHOD"
 ERROR_ORPHAN_ENTERPRISE = "ORPHAN_ENTERPRISE"
 ERROR_UNMATCHED_FOLLOWER = "UNMATCHED_FOLLOWER"
 ERROR_PII_VARIANT = "PII_VARIANT"
+ERROR_PII_RESIDUAL = "PII_RESIDUAL"
 
 
 @dataclass(frozen=True)
@@ -161,6 +162,10 @@ class InteractionRecordMapper:
             return
         if pii_variants:
             fail(ERROR_PII_VARIANT)
+            return
+        # 兜底：脱敏后仍有白名单外的长数字串/邮箱串，说明正则没覆盖到，整行拒收。
+        if not pii_variants and residual_pii(scrubbed_notes):
+            fail(ERROR_PII_RESIDUAL)
             return
 
         enterprise_id = self.crm.resolve_enterprise(row.enterprise_name)
