@@ -84,7 +84,7 @@ def test_collision_sheet_has_no_hash_and_no_raw_name(demo):
     assert re.search(r"[0-9a-f]{12}", joined) is None
     header = [value for value in values[3] if value]
     assert "碰撞组" in header
-    assert "企业（原始名）" in header
+    assert "企业名（已脱敏）" in header
 
 
 def test_unmatched_and_collision_sheets(demo):
