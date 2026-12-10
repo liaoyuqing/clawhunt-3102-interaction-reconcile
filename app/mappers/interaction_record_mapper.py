@@ -19,7 +19,7 @@ from ..models import (
 )
 from ..natural_key import build_natural_key
 from ..normalize import month_key, normalize_methods, parse_follow_up_date
-from ..pii import scrub_text
+from ..pii import scrub_text, suspect_pii
 from .source_rows import SourceRow, read_source_file
 
 OUTCOME_CREATE = "create"
@@ -34,6 +34,7 @@ ERROR_INVALID_DATE = "INVALID_DATE"
 ERROR_UNKNOWN_METHOD = "UNKNOWN_METHOD"
 ERROR_ORPHAN_ENTERPRISE = "ORPHAN_ENTERPRISE"
 ERROR_UNMATCHED_FOLLOWER = "UNMATCHED_FOLLOWER"
+ERROR_PII_VARIANT = "PII_VARIANT"
 
 
 @dataclass(frozen=True)
@@ -122,6 +123,9 @@ class InteractionRecordMapper:
         parsed_date = parse_follow_up_date(row.date_raw)
         methods, unknown = normalize_methods(row.method_raw)
         scrubbed_notes, pii_types = scrub_text(row.notes)
+        # 严格模式替换后仍能识别出变体（数字间夹空白/连字符、全角数字）时不写库，
+        # 避免「看起来脱敏了、实际原值还能拼回来」的漏检进入报告与对账单。
+        pii_variants = suspect_pii(scrubbed_notes)
 
         result = InteractionImportRow(
             org_id=self.org_id,
@@ -154,6 +158,9 @@ class InteractionRecordMapper:
             return
         if not methods or unknown:
             fail(ERROR_UNKNOWN_METHOD)
+            return
+        if pii_variants:
+            fail(ERROR_PII_VARIANT)
             return
 
         enterprise_id = self.crm.resolve_enterprise(row.enterprise_name)

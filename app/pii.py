@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 
 # 只识别常见四类个人信息；命中后用固定标记替换，报告只输出类型与行号。
 PII_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
@@ -16,6 +17,23 @@ PII_MASKS: dict[str, str] = {
     "MOBILE": "[手机号]",
     "EMAIL": "[邮箱]",
 }
+
+
+# --- 防漏检：分离符/全角变体的二次扫描 -------------------------------------
+# 严格模式只认连续字符；这里把空白与连字符从数字串中间去掉后再扫一遍，
+# 用于发现「138 0013 8000」「１３９…」这类绕过严格模式的写法。
+_SEP_BETWEEN_DIGITS = re.compile(r"(?<=\d)[\s\u00a0\-\u2010-\u2015](?=\d)")
+
+
+def normalize_for_scan(text: str | None) -> str:
+    """只用于扫描的归一化：NFKC + 去掉数字之间的分隔符，不用于入库文本。"""
+    value = unicodedata.normalize("NFKC", text or "")
+    return _SEP_BETWEEN_DIGITS.sub("", value)
+
+
+def suspect_pii(text: str | None) -> list[str]:
+    """返回归一化后仍能识别出的 PII 类型；非空说明严格模式漏掉了变体写法。"""
+    return detect_pii(normalize_for_scan(text))
 
 
 def detect_pii(text: str | None) -> list[str]:

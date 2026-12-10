@@ -91,3 +91,44 @@ def test_leak_detection_flags_unmasked_notes(session, demo):
     assert pii["metrics"]["leak_count"] >= 1
     assert record.source_row_no in pii["details"]["leak_rows"]
     assert token not in json.dumps(pii, ensure_ascii=False)
+
+def test_variant_pii_scan_catches_separators_and_fullwidth():
+    from app.pii import scrub_text, suspect_pii
+
+    assert suspect_pii("回访 138 0013 8000") == ["MOBILE"]
+    assert suspect_pii("回访 １３９０００００００１") == ["MOBILE"]
+    assert suspect_pii("邮箱 user03@example.test") == ["EMAIL"]
+    scrubbed, _hits = scrub_text("回访 13900000001")
+    assert suspect_pii(scrubbed) == []
+    scrubbed2, _ = scrub_text("回访 138 0013 8000")
+    # 严格模式无法整体替换带空格的号码，正是要靠二次扫描把它挡在入库之前
+    assert suspect_pii(scrubbed2) == ["MOBILE"]
+
+
+def test_mapper_blocks_variant_pii_rows(session, demo):
+    from app.mappers.source_rows import SourceRow
+    from app.models import InteractionImportRow
+
+    rows = [
+        SourceRow(
+            row_no=2,
+            enterprise_name="北京星河科技",
+            follower_name="顾南",
+            method_raw="电话",
+            date_raw="2026-11-01",
+            notes="回访 138 0013 8000",
+        )
+    ]
+    mapper = InteractionRecordMapper(
+        session, org_id=demo["org_id"], site_id=demo["site_id"]
+    )
+    batch = mapper.map_batch(rows, source_file="unit-variant-pii.csv")
+    stored = list(
+        session.scalars(
+            select(InteractionImportRow).where(InteractionImportRow.batch_id == batch.id)
+        )
+    )
+    assert len(stored) == 1
+    assert stored[0].outcome == "error"
+    assert stored[0].error_code == "PII_VARIANT"
+    assert mapper.summarize(batch.id).error_rows == 1
