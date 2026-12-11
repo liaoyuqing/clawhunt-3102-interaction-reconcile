@@ -391,20 +391,26 @@ def _mask_name(name: str | None) -> str:
     return text
 
 
-enterprise_name_display = "masked"
+enterprise_name_display = "raw"
 
 
 def _mask_display_name(name: str | None) -> str:
-    """报告/对账单展示用名称：默认保留首字、其余按原长度替换为 *。
+    """报告/对账单展示用名称。
 
-    仅当模块级 enterprise_name_display 被显式改为 raw 时返回原名，供内部排查；
-    原名始终完整保存在 interaction_import_rows.raw_enterprise_name / raw_follower_name。
+    先按 PII 规则清洗（名称里若含手机/邮箱/证件/卡号即整段替换），再按模块级
+    enterprise_name_display 决定是否缩写：默认 raw 展示清洗后的名称，满足需求对
+    孤儿清单、未匹配清单、碰撞清单「含企业名/姓名」的要求；设为 masked 时保留首字、
+    其余按原长度替换为 *，供对外分享或截图时使用。原名始终完整保存在
+    interaction_import_rows.raw_enterprise_name / raw_follower_name。
     """
-    if not name:
+    from ..pii import scrub_text
+
+    text, _hits = scrub_text(name or "")
+    if not text:
         return ""
     if enterprise_name_display == "raw":
-        return name
-    return name[:1] + "*" * (len(name) - 1)
+        return text
+    return text[:1] + "*" * (len(text) - 1)
 
 
 def write_reconciliation_workbook(report: dict, path: str | Path) -> str | Path:

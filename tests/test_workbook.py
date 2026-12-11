@@ -33,12 +33,9 @@ def test_orphan_sheet_lists_four_rows(demo):
     values = _rows(demo["xlsx_path"], "孤儿互动")
     row_nos = {row[0] for row in values if isinstance(row[0], int)}
     assert row_nos == {6, 19, 33, 45}
-    from app.reconcile.workbook import _mask_display_name
-
     names = {row[1] for row in values if row[1]}
-    assert _mask_display_name("星海智造（苏州）有限公司") in names
-    assert _mask_display_name("万象汇餐饮管理有限公司") in names
-    assert "星海智造（苏州）有限公司" not in names
+    assert "星海智造（苏州）有限公司" in names
+    assert "万象汇餐饮管理有限公司" in names
 
 
 def test_workbook_has_exactly_five_named_sheets(demo):

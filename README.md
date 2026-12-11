@@ -14,7 +14,7 @@
 | 含预埋差异的虚构样例 | `samples/*.csv`、`scripts/gen_samples.py` |
 | FastAPI 接口 | `app/api.py` |
 | Alembic 迁移 | `alembic/versions/0001_interaction_reconcile.py` |
-| pytest 测试 | `tests/`（64 条，63 passed / 1 skipped，含 PG16 端到端） |
+| pytest 测试 | `tests/`（65 条，64 passed / 1 skipped，含 PG16 端到端） |
 | 样例对账单与截图 | `evidence/` |
 | 验收证据 | `docs/checks/ac-states.log`、`docs/checks/pytest.log` |
 
@@ -168,7 +168,7 @@ class CrmDirectory(Protocol):
 
 ## 测试与证据
 
-- `tests/` 共 64 条（未设 `DATABASE_URL` 时 63 passed / 1 skipped；设置后 64 passed）：AC1 矩阵（含独立重算与漂移反向用例）、AC2 4 条孤儿（行号/日期/脱敏企业名，完整原名仅存库内 import_rows）、AC3 报告/xlsx/数据库无原值（含泄漏反向用例、变体与残留兜底、15 位旧身份证识别；紧凑日期与时间戳不误拒）、报告/对账单名称脱敏展示（保留首字、长度不变；`enterprise_name_display` 默认 masked，raw 仅内部排查）、AC4 7 项齐全、守恒精确数字、未匹配汇总、覆盖信息项、碰撞清单、5 页签、API、Alembic 升降级。
+- `tests/` 共 65 条（未设 `DATABASE_URL` 时 64 passed / 1 skipped；设置后 65 passed）：AC1 矩阵（含独立重算与漂移反向用例）、AC2 4 条孤儿（行号/日期/企业名）、AC3 报告/xlsx/数据库无原值（含泄漏反向用例、变体与残留兜底、15 位旧身份证识别；紧凑日期与时间戳不误拒）、报告/对账单名称展示（默认 raw 输出清洗后的名称；`enterprise_name_display=masked` 时保留首字、长度不变，名称内 PII 始终清洗）、AC4 7 项齐全、守恒精确数字、未匹配汇总、覆盖信息项、碰撞清单、5 页签、API、Alembic 升降级。
 - `python scripts/collect_ac_evidence.py` 会重跑端到端演示并生成 `docs/checks/ac-states.log`。
 - `docs/checks/pytest.log` 为最近一次全量测试输出，由 `python scripts/write_pytest_log.py` 生成（`sys.executable -m pytest` + junit 汇总行，UTF-8 换行）。
 

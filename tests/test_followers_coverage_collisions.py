@@ -7,7 +7,6 @@ import sqlalchemy as sa
 
 from app.mappers.interaction_record_mapper import InteractionRecordMapper
 from app.models import InteractionRecord
-from app.reconcile.workbook import _mask_display_name
 from tests.helpers import check
 
 
@@ -15,9 +14,8 @@ def test_unmatched_followers_grouped_by_raw_name(demo):
     unmatched = check(demo["report"], "UNMATCHED_FOLLOWERS")
     assert unmatched["status"] == "warn"
     items = {item["follower_name"]: item for item in unmatched["details"]["items"]}
-    gu, lu, bai = (_mask_display_name(name) for name in ("顾南", "陆晨", "白露"))
+    gu, lu, bai = "顾南", "陆晨", "白露"
     assert set(items) == {gu, lu, bai}
-    assert all(name.endswith("*") for name in items)
     assert items[gu]["count"] == 2
     assert items[gu]["row_nos"] == [12, 21]
     assert items[lu]["count"] == 1
@@ -33,11 +31,8 @@ def test_member_coverage_is_informational_only(demo):
     assert coverage["metrics"]["active_enterprises"] == 17
     assert coverage["metrics"]["missing"] == 3
     names = {item["name"] for item in coverage["details"]["items"]}
-    assert names == {
-        _mask_display_name(name) for name in ("沐阳新材", "合川物流", "阅山文化")
-    }
-    assert _mask_display_name("远山食品") not in names
-    assert all(name.endswith("*") for name in names)
+    assert names == {"沐阳新材", "合川物流", "阅山文化"}
+    assert "远山食品" not in names
     cutoff = (date(2026, 3, 1) - timedelta(days=180)).isoformat()
     assert coverage["details"]["cutoff"] == cutoff
 
