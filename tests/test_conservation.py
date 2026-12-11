@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy import select
 
 from app.mappers.interaction_record_mapper import InteractionRecordMapper
+from app.reconcile import checks
 from app.models import InteractionImportRow, InteractionRecord, utcnow
 from tests.helpers import check
 
@@ -219,3 +220,36 @@ def test_multi_method_duplicate_row_counts_once_on_both_sides(session, demo):
     )
     assert _row_left(row) == 1
     assert not row.interaction_ids
+
+
+def test_row_right_counts_import_rows_from_database(session, demo):
+    """error / duplicate 行的右值取自库内 import_rows 统计，不是写死的常量 1。"""
+    rows = list(
+        session.scalars(
+            select(InteractionImportRow).where(
+                InteractionImportRow.batch_id == demo["batch_id"]
+            )
+        )
+    )
+    per_row, db_total, import_rows_db, db_error_rows, db_duplicate_rows = (
+        checks._row_right_from_db(session, rows, demo["batch_id"])
+    )
+    assert db_total == 41
+    assert db_error_rows == 10
+    assert db_duplicate_rows == 3
+    terminal = {
+        row.source_row_no
+        for row in rows
+        if row.outcome in ("error", "duplicate")
+    }
+    assert set(import_rows_db) == terminal
+    assert all(count == 1 for count in import_rows_db.values())
+
+    victim = next(row for row in rows if row.outcome == "error")
+    session.delete(victim)
+    session.flush()
+    _per_row, _total, after_rows, after_error, _dups = checks._row_right_from_db(
+        session, rows, demo["batch_id"]
+    )
+    assert after_error == 9
+    assert after_rows.get(victim.source_row_no) is None

@@ -6,7 +6,7 @@ from typing import Any
 from uuid import UUID
 
 import sqlalchemy as sa
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..mappers.interaction_record_mapper import (
@@ -144,12 +144,15 @@ def _row_left(row: InteractionImportRow) -> int:
 
 
 def _row_right_from_db(
-    session: Session, rows: list[InteractionImportRow]
-) -> tuple[dict[int, int], int]:
+    session: Session, rows: list[InteractionImportRow], batch_id: Any
+) -> tuple[dict[int, int], int, dict[int, int], int, int]:
     """右侧只由数据库决定：按 interaction_ids 回查真实存在且未软删的记录。
 
     与 mapper 写入 import_rows 的计数器完全解耦：计数器记了但记录没落库、
     记录落库却没挂到行上（或事后被软删），这里都能看见。
+
+    error / duplicate 行不写 interaction_records，它们的右值同样取自数据库：
+    按 source_row_no 统计 interaction_import_rows 里的终态行数，缺行即 0。
     """
     wanted: dict[int, list[str]] = {}
     wanted_ids: set[UUID] = set()
@@ -181,14 +184,38 @@ def _row_right_from_db(
         row_no: sum(1 for uid in ids if uid in present)
         for row_no, ids in wanted.items()
     }
-    return per_row, len(present)
+
+    # error / duplicate 行：右值来自库内 import_rows 的终态行数，非常量假设。
+    terminal_rows = session.execute(
+        select(
+            InteractionImportRow.source_row_no,
+            InteractionImportRow.outcome,
+            func.count(InteractionImportRow.id),
+        )
+        .where(InteractionImportRow.batch_id == batch_id)
+        .group_by(InteractionImportRow.source_row_no, InteractionImportRow.outcome)
+    ).all()
+    import_rows_per_row: dict[int, int] = {}
+    db_error_rows = 0
+    db_duplicate_rows = 0
+    for row_no, outcome, count in terminal_rows:
+        if outcome in PERSISTED_OUTCOMES:
+            continue
+        import_rows_per_row[row_no] = int(count)
+        if outcome == "error":
+            db_error_rows += int(count)
+        elif outcome == "duplicate":
+            db_duplicate_rows += int(count)
+    return per_row, len(present), import_rows_per_row, db_error_rows, db_duplicate_rows
 
 
 def check_conservation(ctx: dict) -> dict:
     c = ctx["counts"]
     rows = ctx["rows"]
     # 左、右两路独立计算：左侧从源行方法展开，右侧从数据库按 interaction_ids 回查。
-    per_row_db, db_total = _row_right_from_db(ctx["session"], rows)
+    per_row_db, db_total, import_rows_db, db_error_rows, db_duplicate_rows = (
+        _row_right_from_db(ctx["session"], rows, ctx["batch"].id)
+    )
 
     pairs: list[tuple[int, int, int]] = []
     counter_mismatches: list[dict] = []
@@ -208,7 +235,9 @@ def check_conservation(ctx: dict) -> dict:
                     }
                 )
         else:
-            right = 1  # error / duplicate：整行不写记录，两侧各计 1
+            # error / duplicate：整行不写 interaction_records，右值取库内该源行的
+            # 终态 import_rows 行数（正常 1，导入行缺失即 0，会逐行点名）。
+            right = import_rows_db.get(row.source_row_no, 0)
         pairs.append((row.source_row_no, left, right))
 
     row_mismatches = [
@@ -222,11 +251,27 @@ def check_conservation(ctx: dict) -> dict:
     counter_total = (
         c["created_records"] + c["updated_records"] + c["unchanged_records"]
     )
+    # 计数口径也要与库内实际行数对得上：counts 说 10 条 error，库里就得有 10 行。
+    count_mismatches = []
+    if c["error_rows"] != db_error_rows:
+        count_mismatches.append(
+            {"outcome": "error", "counted": c["error_rows"], "database": db_error_rows}
+        )
+    if c["duplicate_rows"] != db_duplicate_rows:
+        count_mismatches.append(
+            {
+                "outcome": "duplicate",
+                "counted": c["duplicate_rows"],
+                "database": db_duplicate_rows,
+            }
+        )
+
     status = (
         "pass"
         if difference == 0
         and not row_mismatches
         and not counter_mismatches
+        and not count_mismatches
         and counter_total == db_total
         else "fail"
     )
@@ -255,6 +300,9 @@ def check_conservation(ctx: dict) -> dict:
             "counter_difference": counter_total - db_total,
             "row_mismatches": len(row_mismatches),
             "counter_mismatches": len(counter_mismatches),
+            "db_error_rows": db_error_rows,
+            "db_duplicate_rows": db_duplicate_rows,
+            "count_mismatches": len(count_mismatches),
         },
         {
             "equation": (
