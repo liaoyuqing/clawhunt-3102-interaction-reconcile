@@ -84,7 +84,7 @@ def import_rows(rows, skip_split=0):
         if row.outcome not in PERSISTED:
             continue
         for m in range(1, row.methods + 1):
-            if skip_split and m == row.methods and row.methods - 1:
+            if skip_split and m == row.methods and row.methods != 1:
                 continue
             store.append(N(method=m, month=row.month, row_no=row.row_no))
     return store
