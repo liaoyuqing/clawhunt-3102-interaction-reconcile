@@ -7,6 +7,7 @@ import sqlalchemy as sa
 
 from app.mappers.interaction_record_mapper import InteractionRecordMapper
 from app.models import InteractionRecord
+from app.reconcile.workbook import _mask_display_name
 from tests.helpers import check
 
 
@@ -14,13 +15,15 @@ def test_unmatched_followers_grouped_by_raw_name(demo):
     unmatched = check(demo["report"], "UNMATCHED_FOLLOWERS")
     assert unmatched["status"] == "warn"
     items = {item["follower_name"]: item for item in unmatched["details"]["items"]}
-    assert set(items) == {"顾南", "陆晨", "白露"}
-    assert items["顾南"]["count"] == 2
-    assert items["顾南"]["row_nos"] == [12, 21]
-    assert items["陆晨"]["count"] == 1
-    assert items["陆晨"]["row_nos"] == [27]
-    assert items["白露"]["count"] == 1
-    assert items["白露"]["row_nos"] == [40]
+    gu, lu, bai = (_mask_display_name(name) for name in ("顾南", "陆晨", "白露"))
+    assert set(items) == {gu, lu, bai}
+    assert all(name.endswith("*") for name in items)
+    assert items[gu]["count"] == 2
+    assert items[gu]["row_nos"] == [12, 21]
+    assert items[lu]["count"] == 1
+    assert items[lu]["row_nos"] == [27]
+    assert items[bai]["count"] == 1
+    assert items[bai]["row_nos"] == [40]
     assert unmatched["metrics"] == {"unmatched_names": 3, "unmatched_rows": 4}
 
 
@@ -30,8 +33,11 @@ def test_member_coverage_is_informational_only(demo):
     assert coverage["metrics"]["active_enterprises"] == 17
     assert coverage["metrics"]["missing"] == 3
     names = {item["name"] for item in coverage["details"]["items"]}
-    assert names == {"沐阳新材", "合川物流", "阅山文化"}
-    assert "远山食品" not in names
+    assert names == {
+        _mask_display_name(name) for name in ("沐阳新材", "合川物流", "阅山文化")
+    }
+    assert _mask_display_name("远山食品") not in names
+    assert all(name.endswith("*") for name in names)
     cutoff = (date(2026, 3, 1) - timedelta(days=180)).isoformat()
     assert coverage["details"]["cutoff"] == cutoff
 

@@ -1,10 +1,10 @@
 {
   "report_version": "1.0",
-  "generated_at": "2026-12-11T03:56:15+00:00",
+  "generated_at": "2026-12-11T04:52:39+00:00",
   "as_of": "2026-03-01",
   "org_id": "6f1c2d84-0c1a-4c1e-9d0b-2b9a5f3f7a01",
   "site_id": "0d9a3b52-7c4e-4a2f-8c61-5c2f2d6b8e02",
-  "batch_id": "f3eedc30-4591-40ca-b102-c9f1598a09ad",
+  "batch_id": "0fb886bb-6e77-4874-b915-f2773a93a747",
   "source_file": "interactions_source.csv",
   "source_sha256": "c422253e841d9500458e6c8e33ec79b2fdd9966848f74fa3ddca48e0f5345333",
   "check_count": 7,
@@ -267,34 +267,34 @@
         "items": [
           {
             "row_no": 6,
-            "enterprise_name": "星海智造（苏州）有限公司",
+            "enterprise_name": "星***********",
             "follow_up_date": "2025-10-14",
             "method": "拜访",
-            "follower_name": "陈立",
+            "follower_name": "陈*",
             "reason": "企业名称在会员企业中无匹配"
           },
           {
             "row_no": 19,
-            "enterprise_name": "蓝湾生物科技有限公司",
+            "enterprise_name": "蓝*********",
             "follow_up_date": "2025-12-03",
             "method": "电话",
-            "follower_name": "周敏",
+            "follower_name": "周*",
             "reason": "企业名称在会员企业中无匹配"
           },
           {
             "row_no": 33,
-            "enterprise_name": "拓野新能源有限公司",
+            "enterprise_name": "拓********",
             "follow_up_date": "2026-01-21",
             "method": "微信",
-            "follower_name": "林一舟",
+            "follower_name": "林**",
             "reason": "企业名称在会员企业中无匹配"
           },
           {
             "row_no": 45,
-            "enterprise_name": "万象汇餐饮管理有限公司",
+            "enterprise_name": "万**********",
             "follow_up_date": "2026-02-09",
             "method": "邮件",
-            "follower_name": "许安",
+            "follower_name": "许*",
             "reason": "企业名称在会员企业中无匹配"
           }
         ],
@@ -314,7 +314,7 @@
       "details": {
         "items": [
           {
-            "follower_name": "顾南",
+            "follower_name": "顾*",
             "count": 2,
             "row_nos": [
               12,
@@ -323,7 +323,7 @@
             "last_date": "2025-11-20"
           },
           {
-            "follower_name": "白露",
+            "follower_name": "白*",
             "count": 1,
             "row_nos": [
               40
@@ -331,7 +331,7 @@
             "last_date": "2026-02-05"
           },
           {
-            "follower_name": "陆晨",
+            "follower_name": "陆*",
             "count": 1,
             "row_nos": [
               27
@@ -417,20 +417,20 @@
         "cutoff": "2025-09-02",
         "items": [
           {
-            "enterprise_id": "09451fb0-16dc-4956-ab4b-8d9e4f576329",
-            "name": "合川物流",
+            "enterprise_id": "46fcca0b-8b09-458e-a079-ee58497f4e22",
+            "name": "合***",
             "last_interaction_on": null,
             "days_since": null
           },
           {
-            "enterprise_id": "3818b1d5-3df3-4ca7-8c8d-a6b5a0c9c31b",
-            "name": "沐阳新材",
+            "enterprise_id": "27ccaad6-3c5f-41da-90e8-536e3b5f50eb",
+            "name": "沐***",
             "last_interaction_on": null,
             "days_since": null
           },
           {
-            "enterprise_id": "4c3f2711-869a-442d-8fa6-c03f86bb702f",
-            "name": "阅山文化",
+            "enterprise_id": "2ed70450-993c-4a48-a09d-06ecfdb041d6",
+            "name": "阅***",
             "last_interaction_on": null,
             "days_since": null
           }
@@ -451,8 +451,8 @@
       "details": {
         "items": [
           {
-            "natural_key": "a6c174ace007",
-            "enterprise_name": "澄明医疗",
+            "natural_key": "5fd9dd6cc498",
+            "enterprise_name": "澄***",
             "follow_up_date": "2025-10-09",
             "method": "电话",
             "row_nos": [
@@ -466,8 +466,8 @@
             "note": "同批次内自然键相同，后续行判为重复并跳过入库"
           },
           {
-            "natural_key": "63f3b75e328e",
-            "enterprise_name": "砺行教育",
+            "natural_key": "4a57373beffc",
+            "enterprise_name": "砺***",
             "follow_up_date": "2025-11-27",
             "method": "电话",
             "row_nos": [
@@ -481,8 +481,8 @@
             "note": "同批次内自然键相同，后续行判为重复并跳过入库"
           },
           {
-            "natural_key": "8213ff5b2c14",
-            "enterprise_name": "恒逸供应链",
+            "natural_key": "fe4ac4dad547",
+            "enterprise_name": "恒****",
             "follow_up_date": "2026-01-27",
             "method": "拜访",
             "row_nos": [

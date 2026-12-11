@@ -14,7 +14,7 @@
 | 含预埋差异的虚构样例 | `samples/*.csv`、`scripts/gen_samples.py` |
 | FastAPI 接口 | `app/api.py` |
 | Alembic 迁移 | `alembic/versions/0001_interaction_reconcile.py` |
-| pytest 测试 | `tests/`（60 条，59 passed / 1 skipped，含 PG16 端到端） |
+| pytest 测试 | `tests/`（64 条，63 passed / 1 skipped，含 PG16 端到端） |
 | 样例对账单与截图 | `evidence/` |
 | 验收证据 | `docs/checks/ac-states.log`、`docs/checks/pytest.log` |
 
@@ -96,7 +96,7 @@ python -m pytest -q tests/test_pg16_e2e.py    # 未设 DATABASE_URL 时自动 sk
 | --- | --- | --- | --- |
 | 1 | `CONSERVATION` | 源文件行数 + 多方法拆分新增 = 数据库实际存在的记录 + 错误 + 重复；右侧逐行回查 `interaction_ids`（含软删过滤），与 mapper 计数器交叉校验 | 逐行两路各自相等且计数器与落库一致才通过 |
 | 2 | `FOLLOWUP_METHOD_MONTH_MATRIX` | 「跟进方式 × 月份」逐格比对源文件计数与入库计数 | 全部一致为通过，任一格不一致为失败 |
-| 3 | `ORPHAN_INTERACTIONS` | 企业名在会员企业中无匹配的源行：行号、原始企业名、日期、方式、跟进人 | 有孤儿为需关注 |
+| 3 | `ORPHAN_INTERACTIONS` | 企业名在会员企业中无匹配的源行：行号、企业名（保留首字脱敏显示）、日期、方式、跟进人（同规则） | 有孤儿为需关注 |
 | 4 | `UNMATCHED_FOLLOWERS` | 跟进人无法匹配的源行，按原始姓名汇总次数、行号、最近日期 | 有未匹配为需关注 |
 | 5 | `PII_IN_NOTES` | 正文命中手机号/邮箱/身份证号/银行卡（16–19 位）的条数与行号；只输出类型，不输出原值 | 已脱敏为需关注；入库正文仍有原值为失败 |
 | 6 | `MEMBER_COVERAGE` | `status=active` 且最近 180 天无互动记录的会员企业 | **信息项，不判失败** |
@@ -168,7 +168,7 @@ class CrmDirectory(Protocol):
 
 ## 测试与证据
 
-- `tests/` 共 60 条（未设 `DATABASE_URL` 时 59 passed / 1 skipped；设置后 60 passed）：AC1 矩阵（含独立重算与漂移反向用例）、AC2 4 条孤儿、AC3 报告/xlsx/数据库无原值（含泄漏反向用例、变体与残留兜底、15 位旧身份证识别；紧凑日期与时间戳不误拒）、AC4 7 项齐全、守恒精确数字、未匹配汇总、覆盖信息项、碰撞清单、5 页签、API、Alembic 升降级。
+- `tests/` 共 64 条（未设 `DATABASE_URL` 时 63 passed / 1 skipped；设置后 64 passed）：AC1 矩阵（含独立重算与漂移反向用例）、AC2 4 条孤儿（行号/日期/脱敏企业名，完整原名仅存库内 import_rows）、AC3 报告/xlsx/数据库无原值（含泄漏反向用例、变体与残留兜底、15 位旧身份证识别；紧凑日期与时间戳不误拒）、报告/对账单名称脱敏展示（保留首字、长度不变；`enterprise_name_display` 默认 masked，raw 仅内部排查）、AC4 7 项齐全、守恒精确数字、未匹配汇总、覆盖信息项、碰撞清单、5 页签、API、Alembic 升降级。
 - `python scripts/collect_ac_evidence.py` 会重跑端到端演示并生成 `docs/checks/ac-states.log`。
 - `docs/checks/pytest.log` 为最近一次全量测试输出，由 `python scripts/write_pytest_log.py` 生成（`sys.executable -m pytest` + junit 汇总行，UTF-8 换行）。
 

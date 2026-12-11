@@ -33,9 +33,12 @@ def test_orphan_sheet_lists_four_rows(demo):
     values = _rows(demo["xlsx_path"], "孤儿互动")
     row_nos = {row[0] for row in values if isinstance(row[0], int)}
     assert row_nos == {6, 19, 33, 45}
+    from app.reconcile.workbook import _mask_display_name
+
     names = {row[1] for row in values if row[1]}
-    assert "星海智造（苏州）有限公司" in names
-    assert "万象汇餐饮管理有限公司" in names
+    assert _mask_display_name("星海智造（苏州）有限公司") in names
+    assert _mask_display_name("万象汇餐饮管理有限公司") in names
+    assert "星海智造（苏州）有限公司" not in names
 
 
 def test_workbook_has_exactly_five_named_sheets(demo):
@@ -100,8 +103,10 @@ def test_collision_sheet_has_no_hash_and_no_raw_name(demo):
 
 def test_unmatched_and_collision_sheets(demo):
     values = _rows(demo["xlsx_path"], "跟进人未匹配")
+    from app.reconcile.workbook import _mask_display_name
+
     names = {row[0] for row in values if isinstance(row[1], int)}
-    assert names == {"顾南", "陆晨", "白露"}
+    assert names == {_mask_display_name(name) for name in ("顾南", "陆晨", "白露")}
     collision_values = _rows(demo["xlsx_path"], "自然键碰撞")
     joined = " ".join(str(value) for row in collision_values for value in row if value)
     assert "14" in joined and "30" in joined and "47" in joined

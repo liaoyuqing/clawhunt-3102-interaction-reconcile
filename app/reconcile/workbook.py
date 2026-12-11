@@ -391,6 +391,22 @@ def _mask_name(name: str | None) -> str:
     return text
 
 
+enterprise_name_display = "masked"
+
+
+def _mask_display_name(name: str | None) -> str:
+    """报告/对账单展示用名称：默认保留首字、其余按原长度替换为 *。
+
+    仅当模块级 enterprise_name_display 被显式改为 raw 时返回原名，供内部排查；
+    原名始终完整保存在 interaction_import_rows.raw_enterprise_name / raw_follower_name。
+    """
+    if not name:
+        return ""
+    if enterprise_name_display == "raw":
+        return name
+    return name[:1] + "*" * (len(name) - 1)
+
+
 def write_reconciliation_workbook(report: dict, path: str | Path) -> str | Path:
     wb = Workbook()
     wb.properties.title = "互动记录对账单（虚构样例）"
@@ -414,15 +430,15 @@ def write_reconciliation_workbook(report: dict, path: str | Path) -> str | Path:
         rows=[
             [
                 item["row_no"],
-                _mask_name(item["enterprise_name"]),
+                _mask_display_name(item["enterprise_name"]),
                 item["follow_up_date"],
                 item["method"],
-                _mask_name(item["follower_name"]),
+                _mask_display_name(item["follower_name"]),
                 item["reason"],
             ]
             for item in orphan["details"]["items"]
         ],
-        note="以上源行在会员企业中找不到匹配记录，未入库；请人工补录企业或确认线索来源后再导入。",
+        note="以上源行在会员企业中找不到匹配记录，未入库；企业名与跟进人按脱敏规则显示（保留首字），完整原名仅存库内导入行，可按行号回查。",
     )
 
     unmatched = _check(report, "UNMATCHED_FOLLOWERS")
@@ -435,14 +451,14 @@ def write_reconciliation_workbook(report: dict, path: str | Path) -> str | Path:
         widths={"A": 16, "B": 12, "C": 46, "D": 14},
         rows=[
             [
-                _mask_name(item["follower_name"]),
+                _mask_display_name(item["follower_name"]),
                 item["count"],
                 "、".join(str(no) for no in item["row_nos"]),
                 item["last_date"] or "",
             ]
             for item in unmatched["details"]["items"]
         ],
-        note="按源文件姓名汇总；姓名里夹带的手机号/证件号等 PII 已替换为固定标记。未匹配行未入库，需在跟进人主数据中补录或修正。",
+        note="按脱敏后姓名汇总（保留首字）；完整原名仅存库内导入行。未匹配行未入库，需在跟进人主数据中补录或修正。",
     )
 
     collision = _check(report, "NATURAL_KEY_COLLISION")
@@ -456,7 +472,7 @@ def write_reconciliation_workbook(report: dict, path: str | Path) -> str | Path:
         rows=[
             [
                 f"第 {index} 组",
-                _mask_name(item["enterprise_name"]),
+                _mask_display_name(item["enterprise_name"]),
                 item["follow_up_date"],
                 item["method"],
                 "、".join(str(no) for no in item["row_nos"]),

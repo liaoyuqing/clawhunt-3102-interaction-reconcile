@@ -25,6 +25,7 @@ from ..models import (
 from ..natural_key import short_key
 from ..normalize import METHOD_LABELS, month_key
 from ..pii import detect_pii
+from .workbook import _mask_display_name
 
 CHECK_CODES = [
     "CONSERVATION",
@@ -386,10 +387,10 @@ def check_orphan_interactions(ctx: dict) -> dict:
     details = [
         {
             "row_no": r.source_row_no,
-            "enterprise_name": r.raw_enterprise_name,
+            "enterprise_name": _mask_display_name(r.raw_enterprise_name),
             "follow_up_date": r.raw_date,
             "method": r.raw_method,
-            "follower_name": r.raw_follower_name,
+            "follower_name": _mask_display_name(r.raw_follower_name),
             "reason": "企业名称在会员企业中无匹配",
         }
         for r in orphans
@@ -421,7 +422,7 @@ def check_unmatched_followers(ctx: dict) -> dict:
         dates = sorted(_iso(r.parsed_date) for r in group if r.parsed_date)
         items.append(
             {
-                "follower_name": name,
+                "follower_name": _mask_display_name(name),
                 "count": len(group),
                 "row_nos": sorted(r.source_row_no for r in group),
                 "last_date": dates[-1] if dates else None,
@@ -537,7 +538,7 @@ def check_member_coverage(ctx: dict) -> dict:
             missing.append(
                 {
                     "enterprise_id": str(enterprise.id),
-                    "name": enterprise.name,
+                    "name": _mask_display_name(enterprise.name),
                     "last_interaction_on": _iso(last_on),
                     "days_since": (as_of - last_on).days if last_on else None,
                 }
@@ -581,7 +582,7 @@ def check_natural_key_collisions(ctx: dict) -> dict:
         items.append(
             {
                 "natural_key": short_key(key),
-                "enterprise_name": group[0].raw_enterprise_name,
+                "enterprise_name": _mask_display_name(group[0].raw_enterprise_name),
                 "follow_up_date": group[0].raw_date,
                 "method": group[0].raw_method,
                 "row_nos": row_nos,
