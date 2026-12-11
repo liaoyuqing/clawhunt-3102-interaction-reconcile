@@ -135,7 +135,7 @@ def test_mapper_blocks_variant_pii_rows(session, demo):
 
 def test_residual_scan_is_fail_closed():
     """白名单之外的号段/卡 BIN 脱敏后会残留，扫描必须能识别出来。"""
-    from app.pii import residual_pii, scrub_text
+    from app.pii import detect_pii, residual_pii, scrub_text
 
     # 15 位 Amex 卡号不匹配身份证(18)/银行卡白名单写法/手机(11)，脱敏后原样残留
     scrubbed, hits = scrub_text("卡号 378282246310005")
@@ -155,6 +155,11 @@ def test_residual_scan_is_fail_closed():
     # 紧凑日期 / 时间戳（YYYYMMDD、YYYYMMDDhhmmss）同样放行，只有非日期形状的长数字才拒收
     assert residual_pii("基准日 20260301") == []
     assert residual_pii("导出时间 20260301120000") == []
+    # 15 位旧身份证（1999 年前签发）：中段是合法月日，按证件处理，脱敏后必须干净
+    assert residual_pii(scrub_text("证件 110101900101001")[0]) == []
+    assert scrub_text("证件 110101900101001")[1] == ["ID_CARD"]
+    # 但 15 位业务编号（中段不是月日）不能误判成证件
+    assert detect_pii("客户号 123456789012345") == []
     # 业务编号（客户号、合同号、批次号）不是 PII：形状不过 Luhn、也不是手机号段，放行
     assert residual_pii("客户号 12345678901234") == []
     assert residual_pii("合同号 202612345678901") == []

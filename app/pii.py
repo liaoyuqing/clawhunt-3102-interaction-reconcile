@@ -3,6 +3,9 @@ from __future__ import annotations
 import re
 import unicodedata
 
+# 数字之间允许出现的分隔符（空白/不间断空格/连字符/破折号），用于识别分组写法。
+_SEP = r"[\s\u00a0\-\u2010-\u2015]*"
+
 # 只识别常见四类个人信息；命中后用固定标记替换，报告只输出类型与行号。
 PII_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("ID_CARD", re.compile(r"(?<!\d)\d{17}[\dXx](?!\d)")),
@@ -33,7 +36,6 @@ PII_MASKS: dict[str, str] = {
 # 只对「数字在前、后面**恰好是空白或连字符**、再跟着数字」的位置触发；
 # 全角逗号等标点经 NFKC 后会变成半角标点，绝不能当成数字分隔符去掉——
 # 否则「手机 139…，邮箱 …」被缝成一条假号码，正常行会被误判为变体。
-_SEP = r"[\s\u00a0\-\u2010-\u2015]*"
 _SEP_BETWEEN_DIGITS = re.compile(r"(?<=\d)" + _SEP + r"(?=\d)")
 
 
@@ -54,6 +56,24 @@ def suspect_pii(text: str | None) -> list[str]:
     return sorted(normalized - strict)
 
 
+_LEGACY_ID = re.compile(r"(?<!\d)\d{15}(?!\d)")
+_LEGACY_ID_DATE = re.compile(r"^\d{6}(\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\d{3}$")
+
+
+def _is_legacy_id(digits: str) -> bool:
+    """15 位旧身份证（1999 年前签发）：中段必须是合法月日。
+
+    只按长度认定会把 15 位业务编号和 15 位 Amex 卡号一起吞掉，
+    因此用 YYMMDD 的月/日范围做形状校验。
+    """
+    match = _LEGACY_ID_DATE.match(digits)
+    if not match:
+        return False
+    month = int(match.group(2))
+    day = int(match.group(3))
+    return 1 <= month <= 12 and 1 <= day <= 31
+
+
 def detect_pii(text: str | None) -> list[str]:
     """返回命中的 PII 类型（按规则顺序去重）。"""
     value = text or ""
@@ -61,6 +81,11 @@ def detect_pii(text: str | None) -> list[str]:
     for code, pattern in PII_PATTERNS:
         if pattern.search(value) and code not in hits:
             hits.append(code)
+    # 15 位旧身份证单独判：正则只负责切出候选，形状校验放在函数里。
+    if "ID_CARD" not in hits and any(
+        _is_legacy_id(match.group(0)) for match in _LEGACY_ID.finditer(value)
+    ):
+        hits.append("ID_CARD")
     return hits
 
 
@@ -121,7 +146,11 @@ def _pii_shaped(digits: str) -> bool:
     length = len(digits)
     if length == 11 and digits[0] == "1" and digits[1] in "3456789":
         return True
-    if 15 <= length <= 19 and _luhn_ok(digits):
+    # 15 位：旧身份证（中段是月日）或 15 位 Amex 卡号（过 Luhn），两者都按 PII 拒收；
+    # 15 位业务编号两种形状都不满足，放行。
+    if length == 15 and (_is_legacy_id(digits) or _luhn_ok(digits)):
+        return True
+    if 16 <= length <= 19 and _luhn_ok(digits):
         return True
     return False
 
@@ -154,6 +183,25 @@ def residual_pii(text: str | None) -> list[str]:
 MAX_TEXT_LEN = 200_000
 
 
+# 15 位旧身份证的候选串（含分组写法）；是否真命中由 _is_legacy_id 逐条判定。
+_LEGACY_ID_ANY = re.compile(r"(?<!\d)\d{6}" + _SEP + r"\d{6}" + _SEP + r"\d{3}(?!\d)")
+
+
+def _replace_legacy_ids(value: str, hits: list[str]) -> tuple[str, bool]:
+    """替换 15 位旧身份证（含 110101 900101 001 这类分组写法）。"""
+
+    def _sub(match: re.Match[str]) -> str:
+        compact = _SEP_BETWEEN_DIGITS.sub("", match.group(0))
+        if not _is_legacy_id(compact):
+            return match.group(0)
+        if "ID_CARD" not in hits:
+            hits.append("ID_CARD")
+        return PII_MASKS["ID_CARD"]
+
+    replaced = _LEGACY_ID_ANY.subn(_sub, value)
+    return replaced[0], replaced[1] > 0
+
+
 def scrub_text(text: str | None) -> tuple[str, list[str]]:
     """替换 PII 为固定标记，返回 (脱敏文本, 命中类型)。
 
@@ -179,6 +227,9 @@ def scrub_text(text: str | None) -> tuple[str, list[str]]:
                 changed = True
                 if code not in hits:
                     hits.append(code)
+        value, legacy_replaced = _replace_legacy_ids(value, hits)
+        if legacy_replaced:
+            changed = True
         if not changed:
             break
     return value, hits

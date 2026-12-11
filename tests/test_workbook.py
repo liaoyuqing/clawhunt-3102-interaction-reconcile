@@ -65,6 +65,15 @@ def test_list_sheets_mask_pii_shaped_names(demo):
         assert scrub_text(joined)[1] == [], sheet
 
 
+def test_mask_name_scrubs_legacy_fifteen_digit_id():
+    """15 位旧身份证（1999 年前签发）同样是 PII，必须整段替换。"""
+    from app.reconcile.workbook import _mask_name
+
+    masked = _mask_name("天工机械 110101900101001 王工")
+    assert "110101900101001" not in masked
+    assert "[身份证号]" in masked
+
+
 def test_mask_name_scrubs_pii_inside_name():
     """企业名/姓名里夹带手机号、证件号时，写进对账单前必须整段替换。"""
     from app.reconcile.workbook import _mask_name
@@ -84,7 +93,9 @@ def test_collision_sheet_has_no_hash_and_no_raw_name(demo):
     assert re.search(r"[0-9a-f]{12}", joined) is None
     header = [value for value in values[3] if value]
     assert "碰撞组" in header
-    assert "企业名（已脱敏）" in header
+    # 表头写实际内容：企业名按需求保留，只把夹带的 PII 片段替换掉
+    assert "企业名" in header
+    assert "已脱敏" not in "".join(str(value) for value in header)
 
 
 def test_unmatched_and_collision_sheets(demo):

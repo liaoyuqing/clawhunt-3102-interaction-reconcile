@@ -409,7 +409,7 @@ def write_reconciliation_workbook(report: dict, path: str | Path) -> str | Path:
         report,
         code="ORPHAN_INTERACTIONS",
         title="孤儿互动清单（企业关联不到）",
-        headers=["行号", "企业名（已脱敏）", "跟进日期", "跟进方式", "跟进人（已脱敏）", "判定"],
+        headers=["行号", "企业名", "跟进日期", "跟进方式", "跟进人", "判定"],
         widths={"A": 8, "B": 34, "C": 13, "D": 12, "E": 16, "F": 34},
         rows=[
             [
@@ -431,7 +431,7 @@ def write_reconciliation_workbook(report: dict, path: str | Path) -> str | Path:
         report,
         code="UNMATCHED_FOLLOWERS",
         title="跟进人未匹配清单（按姓名汇总）",
-        headers=["跟进人（已脱敏）", "出现次数", "涉及行号", "最近日期"],
+        headers=["跟进人", "出现次数", "涉及行号", "最近日期"],
         widths={"A": 16, "B": 12, "C": 46, "D": 14},
         rows=[
             [
@@ -442,7 +442,7 @@ def write_reconciliation_workbook(report: dict, path: str | Path) -> str | Path:
             ]
             for item in unmatched["details"]["items"]
         ],
-        note="按源文件姓名汇总并脱敏；未匹配行未入库，需在跟进人主数据中补录或修正。",
+        note="按源文件姓名汇总；姓名里夹带的手机号/证件号等 PII 已替换为固定标记。未匹配行未入库，需在跟进人主数据中补录或修正。",
     )
 
     collision = _check(report, "NATURAL_KEY_COLLISION")
@@ -451,7 +451,7 @@ def write_reconciliation_workbook(report: dict, path: str | Path) -> str | Path:
         report,
         code="NATURAL_KEY_COLLISION",
         title="自然键碰撞清单（判为重复的源行）",
-        headers=["碰撞组", "企业名（已脱敏）", "跟进日期", "跟进方式", "涉及行号", "判定"],
+        headers=["碰撞组", "企业名", "跟进日期", "跟进方式", "涉及行号", "判定"],
         widths={"A": 10, "B": 30, "C": 13, "D": 12, "E": 18, "F": 44},
         rows=[
             [
