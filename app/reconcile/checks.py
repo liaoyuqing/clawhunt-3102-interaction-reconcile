@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
+from uuid import UUID
 
 import sqlalchemy as sa
 from sqlalchemy import select
@@ -134,60 +135,142 @@ def build_report(
 
 
 # 1) 互动条数守恒
-def _row_sides(row: InteractionImportRow) -> tuple[int, int]:
-    """单行两侧应等值：入库行 = 方法数（每个方法一条记录），未入库行 = 1。"""
-    methods = len(row.methods or [])
+def _row_left(row: InteractionImportRow) -> int:
+    """左侧只由源行决定：入库行按方法数展开，error / duplicate 行只算源行本身。"""
     if row.outcome in PERSISTED_OUTCOMES:
-        left = 1 + max(0, methods - 1)          # 源行本身 + 多方法拆分
-        right = (
-            row.created_records + row.updated_records + row.unchanged_records
-        )
-        return left, right
-    return 1, 1                                  # error / duplicate：两侧各计 1
+        return 1 + max(0, len(row.methods or []) - 1)
+    return 1
+
+
+def _row_right_from_db(
+    session: Session, rows: list[InteractionImportRow]
+) -> tuple[dict[int, int], int]:
+    """右侧只由数据库决定：按 interaction_ids 回查真实存在且未软删的记录。
+
+    与 mapper 写入 import_rows 的计数器完全解耦：计数器记了但记录没落库、
+    记录落库却没挂到行上（或事后被软删），这里都能看见。
+    """
+    wanted: dict[int, list[str]] = {}
+    wanted_ids: set[UUID] = set()
+    for row in rows:
+        if row.outcome not in PERSISTED_OUTCOMES:
+            continue
+        ids: list[str] = []
+        for raw in row.interaction_ids or []:
+            try:
+                uid = UUID(str(raw))
+            except (TypeError, ValueError):
+                continue
+            ids.append(str(uid))
+            wanted_ids.add(uid)
+        wanted[row.source_row_no] = sorted(set(ids))
+
+    present: set[str] = set()
+    if wanted_ids:
+        present = {
+            str(uid)
+            for uid in session.scalars(
+                select(InteractionRecord.id).where(
+                    InteractionRecord.id.in_(wanted_ids),
+                    InteractionRecord.deleted_at.is_(None),
+                )
+            )
+        }
+    per_row = {
+        row_no: sum(1 for uid in ids if uid in present)
+        for row_no, ids in wanted.items()
+    }
+    return per_row, len(present)
 
 
 def check_conservation(ctx: dict) -> dict:
     c = ctx["counts"]
     rows = ctx["rows"]
-    # 逐行恒等式先成立，总量才不是巧合：任何一行的左/右不等都直接判 fail。
-    pairs = [(row.source_row_no, *_row_sides(row)) for row in rows]
+    # 左、右两路独立计算：左侧从源行方法展开，右侧从数据库按 interaction_ids 回查。
+    per_row_db, db_total = _row_right_from_db(ctx["session"], rows)
+
+    pairs: list[tuple[int, int, int]] = []
+    counter_mismatches: list[dict] = []
+    for row in rows:
+        left = _row_left(row)
+        if row.outcome in PERSISTED_OUTCOMES:
+            right = per_row_db.get(row.source_row_no, 0)
+            counter = (
+                row.created_records + row.updated_records + row.unchanged_records
+            )
+            if counter != right:
+                counter_mismatches.append(
+                    {
+                        "source_row_no": row.source_row_no,
+                        "counter": counter,
+                        "database": right,
+                    }
+                )
+        else:
+            right = 1  # error / duplicate：整行不写记录，两侧各计 1
+        pairs.append((row.source_row_no, left, right))
+
     row_mismatches = [
         {"source_row_no": no, "left": left, "right": right}
         for no, left, right in pairs
         if left != right
     ]
-    left = sum(left for _no, left, _right in pairs)
-    right = sum(right for _no, _left, right in pairs)
-    difference = left - right
-    status = "pass" if difference == 0 and not row_mismatches else "fail"
-    summary = (
-        f"源文件 {c['source_rows']} 行 + 拆分新增 {c['split_extra']} 条 = 入库结果合计 {right} 条"
-        if difference == 0
-        else f"条数不守恒，差额 {difference}"
+    left_total = sum(left for _no, left, _right in pairs)
+    right_total = sum(right for _no, _left, right in pairs)
+    difference = left_total - right_total
+    counter_total = (
+        c["created_records"] + c["updated_records"] + c["unchanged_records"]
     )
+    status = (
+        "pass"
+        if difference == 0
+        and not row_mismatches
+        and not counter_mismatches
+        and counter_total == db_total
+        else "fail"
+    )
+    if status == "pass":
+        summary = (
+            f"源文件 {c['source_rows']} 行 + 拆分新增 {c['split_extra']} 条 = "
+            f"数据库实存 {db_total} 条 + 错误 {c['error_rows']} + 重复 {c['duplicate_rows']}"
+        )
+    else:
+        summary = (
+            f"条数不守恒：差额 {difference}，逐行不等 {len(row_mismatches)} 行，"
+            f"计数器与落库不一致 {len(counter_mismatches)} 行"
+        )
     return _check(
         "CONSERVATION",
         status,
         summary,
         {
             **c,
-            "left_total": left,
-            "right_total": right,
+            "left_total": left_total,
+            "right_total": right_total,
             "difference": difference,
-            "result_total": c["created_records"] + c["updated_records"] + c["unchanged_records"],
+            "result_total": db_total,
+            "db_records": db_total,
+            "counter_records": counter_total,
+            "counter_difference": counter_total - db_total,
             "row_mismatches": len(row_mismatches),
+            "counter_mismatches": len(counter_mismatches),
         },
         {
             "equation": (
                 f"{c['source_rows']} + {c['split_extra']} = "
-                f"{c['created_records']} + {c['updated_records']} + "
-                f"{c['unchanged_records']} + {c['error_rows']} + {c['duplicate_rows']}"
+                f"{db_total} + {c['error_rows']} + {c['duplicate_rows']}"
+            ),
+            "counter_equation": (
+                f"{db_total} = {c['created_records']} + {c['updated_records']} + "
+                f"{c['unchanged_records']}"
             ),
             "note": (
-                "逐行恒等：入库行 1 + (方法数 - 1) = 方法数 = created + updated + unchanged；"
-                "error/duplicate 行两侧各计 1。总量相等是逐行相等的推论，不是巧合。"
+                "右侧逐行回查 interaction_ids 指向、且 deleted_at 为空的数据库记录；"
+                "左侧只由源行方法数决定，两路不同源。mapper 计数器仅作交叉校验，"
+                "计数器与落库不一致同样判 fail。"
             ),
             "row_mismatches": row_mismatches[:20],
+            "counter_mismatches": counter_mismatches[:20],
         },
     )
 

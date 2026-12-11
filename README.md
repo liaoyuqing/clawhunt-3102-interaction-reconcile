@@ -80,7 +80,7 @@ python -m pytest -q                             # 全量测试
 ```bash
 export DATABASE_URL='postgresql+psycopg://<user>:<password>@<db-host>:5432/interaction_reconcile'
 alembic upgrade head
-uvicorn app.api:create_app --factory
+uvicorn app.api:build_app --factory
 ```
 
 真实 PG16 端到端（新建一次性 schema `clawhunt_e2e_<时间戳>` → 迁移 → 导入两批 → 对账 → 只清理本次自建 schema，末行打印 `RESULT: PG16 END-TO-END OK`）：
@@ -94,7 +94,7 @@ python -m pytest -q tests/test_pg16_e2e.py    # 未设 DATABASE_URL 时自动 sk
 
 | # | 代码 | 口径 | 状态规则 |
 | --- | --- | --- | --- |
-| 1 | `CONSERVATION` | 源文件行数 + 多方法拆分新增 = 新增 + 更新 + 未变化 + 错误 + 重复 | 差额 0 为通过 |
+| 1 | `CONSERVATION` | 源文件行数 + 多方法拆分新增 = 数据库实际存在的记录 + 错误 + 重复；右侧逐行回查 `interaction_ids`（含软删过滤），与 mapper 计数器交叉校验 | 逐行两路各自相等且计数器与落库一致才通过 |
 | 2 | `FOLLOWUP_METHOD_MONTH_MATRIX` | 「跟进方式 × 月份」逐格比对源文件计数与入库计数 | 全部一致为通过，任一格不一致为失败 |
 | 3 | `ORPHAN_INTERACTIONS` | 企业名在会员企业中无匹配的源行：行号、原始企业名、日期、方式、跟进人 | 有孤儿为需关注 |
 | 4 | `UNMATCHED_FOLLOWERS` | 跟进人无法匹配的源行，按原始姓名汇总次数、行号、最近日期 | 有未匹配为需关注 |
@@ -141,6 +141,8 @@ class CrmDirectory(Protocol):
 
 `POST /api/v1/interaction-imports/reconcile`
 
+这是**内部批处理端点**，不是面向终端用户的接口：必须带 `X-Internal-Token` 请求头，且其值必须等于服务端从环境变量读取的凭据。未配置凭据返回 503，缺失或不匹配返回 401；凭据不写入仓库，也不出现在任何日志或报告里。
+
 ```json
 {
   "csv_text": "企业名称,跟进人,跟进方式,跟进日期,备注\n瀚川精工,陈立,拜访,2025-09-09,首次到访\n",
@@ -160,6 +162,7 @@ class CrmDirectory(Protocol):
 | `INTERACTION_ORG_ID` | 虚构固定 UUID | 组织标识 |
 | `INTERACTION_SITE_ID` | 虚构固定 UUID | 站点标识 |
 | `INTERACTION_REPORT_DIR` | `./build/reports` | API 生成 xlsx 的目录 |
+| `INTERACTION_INTERNAL_TOKEN` | 空（端点默认 503） | 内部批处理端点的凭据，只从环境变量读 |
 
 仓库不包含任何密钥；`.env` 已被忽略，示例见 `.env.example`。
 

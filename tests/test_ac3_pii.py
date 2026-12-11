@@ -203,6 +203,36 @@ def test_mapper_blocks_residual_pii_rows(session, demo):
     assert "378282246310005" not in str(stored[0].__dict__)
 
 
+def test_business_numbers_in_notes_are_not_rejected(session, demo):
+    """客户号/合同号是业务编号而非 PII：残留扫描不得把它们误判成拒收理由。"""
+    from app.mappers.source_rows import SourceRow
+    from app.models import InteractionImportRow
+
+    rows = [
+        SourceRow(
+            row_no=2,
+            enterprise_name="瀚川精工",
+            follower_name="陈立",
+            method_raw="电话",
+            date_raw="2026-12-30",
+            notes="客户号 12345678901234 合同号 202612345678901",
+        )
+    ]
+    mapper = InteractionRecordMapper(
+        session, org_id=demo["org_id"], site_id=demo["site_id"]
+    )
+    batch = mapper.map_batch(rows, source_file="unit-business-ids.csv")
+    stored = list(
+        session.scalars(
+            select(InteractionImportRow).where(InteractionImportRow.batch_id == batch.id)
+        )
+    )
+    assert len(stored) == 1
+    assert stored[0].outcome == "create"
+    assert stored[0].error_code is None
+    assert mapper.summarize(batch.id).error_rows == 0
+
+
 def test_split_identifiers_are_scrubbed_atomically():
     from app.pii import scrub_text, suspect_pii
 

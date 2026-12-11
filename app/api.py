@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import hmac
 from datetime import date
 from pathlib import Path
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
@@ -46,6 +47,7 @@ def create_app(
     site_id: UUID,
     report_dir: str | Path | None = None,
     default_as_of: date | None = None,
+    internal_token: str | None = None,
 ) -> FastAPI:
     """工厂函数便于测试注入 session factory；生产由 uvicorn 调用。"""
 
@@ -55,6 +57,24 @@ def create_app(
     app.state.site_id = site_id
     app.state.report_dir = Path(report_dir or "build/reports")
     app.state.default_as_of = default_as_of or date.today()
+    # 内部批处理凭据只从调用方（生产为环境变量）注入，默认 None 即拒绝一切调用。
+    app.state.internal_token = internal_token
+
+    def require_internal_token(
+        request: Request,
+        x_internal_token: str | None = Header(default=None),
+    ) -> None:
+        """内部端点：未配置凭据 503，缺失或不匹配 401，比较用常量时间。"""
+        expected = request.app.state.internal_token
+        if not expected:
+            raise HTTPException(
+                status_code=503,
+                detail="该端点未配置内部凭据，仅允许内部批处理调用",
+            )
+        if not x_internal_token or not hmac.compare_digest(
+            x_internal_token, expected
+        ):
+            raise HTTPException(status_code=401, detail="内部凭据缺失或不匹配")
 
     def get_session(request: Request):
         session: Session = request.app.state.session_factory()
@@ -67,7 +87,10 @@ def create_app(
     def health() -> dict:
         return {"status": "ok"}
 
-    @app.post("/api/v1/interaction-imports/reconcile")
+    @app.post(
+        "/api/v1/interaction-imports/reconcile",
+        dependencies=[Depends(require_internal_token)],
+    )
     def reconcile(
         payload: ReconcileRequest,
         request: Request,
@@ -120,3 +143,19 @@ def create_app(
         }
 
     return app
+
+
+def build_app() -> FastAPI:
+    """生产入口：数据库地址与内部凭据只从环境变量读取，仓库内不留任何凭据。"""
+    from .config import Settings
+    from .db import build_engine, build_session_factory
+
+    settings = Settings.from_env()
+    engine = build_engine(settings.database_url)
+    return create_app(
+        build_session_factory(engine),
+        org_id=settings.org_id,
+        site_id=settings.site_id,
+        report_dir=settings.report_dir,
+        internal_token=settings.internal_token,
+    )

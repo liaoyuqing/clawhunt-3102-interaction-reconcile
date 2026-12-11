@@ -19,20 +19,34 @@ CSV_OK = (
     + "星野文旅,许安,邮件,2025-09-23,发送活动方案\n"
 )
 
+# 测试用的固定假凭据；真实凭据只从环境变量注入，仓库内不出现任何真实值。
+TEST_TOKEN = "test-internal-token"
+
 
 @pytest.fixture()
-def client(session_factory, tmp_path):
+def app_factory(session_factory, tmp_path):
     with session_factory() as session:
         seed_reference_data(session, org_id=DEFAULT_ORG_ID, site_id=DEFAULT_SITE_ID)
         session.commit()
-    app = create_app(
-        session_factory,
-        org_id=DEFAULT_ORG_ID,
-        site_id=DEFAULT_SITE_ID,
-        report_dir=tmp_path,
-        default_as_of=date(2026, 3, 1),
-    )
+
+    def build(internal_token: str | None = TEST_TOKEN):
+        return create_app(
+            session_factory,
+            org_id=DEFAULT_ORG_ID,
+            site_id=DEFAULT_SITE_ID,
+            report_dir=tmp_path,
+            default_as_of=date(2026, 3, 1),
+            internal_token=internal_token,
+        )
+
+    return build
+
+
+@pytest.fixture()
+def client(app_factory):
+    app = app_factory()
     with TestClient(app) as test_client:
+        test_client.headers["X-Internal-Token"] = TEST_TOKEN
         yield test_client
 
 
@@ -40,6 +54,38 @@ def test_health(client):
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+def test_reconcile_endpoint_requires_internal_token(app_factory):
+    """内部批处理端点不接受匿名调用：没有凭据头直接 401。"""
+    with TestClient(app_factory()) as anonymous:
+        response = anonymous.post(
+            "/api/v1/interaction-imports/reconcile",
+            json={"csv_text": CSV_OK},
+        )
+    assert response.status_code == 401
+    assert "内部凭据" in response.json()["detail"]
+
+
+def test_reconcile_endpoint_rejects_wrong_token(app_factory):
+    with TestClient(app_factory()) as wrong:
+        response = wrong.post(
+            "/api/v1/interaction-imports/reconcile",
+            json={"csv_text": CSV_OK},
+            headers={"X-Internal-Token": "not-the-configured-token"},
+        )
+    assert response.status_code == 401
+
+
+def test_reconcile_endpoint_503_when_token_not_configured(app_factory):
+    """服务端未配置凭据时默认拒绝（fail closed），不能退化成匿名可用。"""
+    with TestClient(app_factory(internal_token=None)) as unconfigured:
+        response = unconfigured.post(
+            "/api/v1/interaction-imports/reconcile",
+            json={"csv_text": CSV_OK},
+            headers={"X-Internal-Token": "anything"},
+        )
+    assert response.status_code == 503
 
 
 def test_reconcile_endpoint_returns_seven_checks(client):

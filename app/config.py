@@ -24,6 +24,7 @@ class Settings:
     org_id: UUID
     site_id: UUID
     report_dir: str
+    internal_token: str | None = None
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -32,4 +33,6 @@ class Settings:
             org_id=_env_uuid("INTERACTION_ORG_ID", DEFAULT_ORG_ID),
             site_id=_env_uuid("INTERACTION_SITE_ID", DEFAULT_SITE_ID),
             report_dir=os.environ.get("INTERACTION_REPORT_DIR", "./build/reports"),
+            # 内部批处理端点的凭据；未配置时端点返回 503，不接受匿名调用。
+            internal_token=os.environ.get("INTERACTION_INTERNAL_TOKEN") or None,
         )
